@@ -18,6 +18,9 @@ structure** (Free-form ambient → Melodic and rhythmic).
 
 **Record** captures the master output. Each take can be played back in the
 page and saved as WAV, or in the browser's compressed format (WebM or Ogg).
+It also captures the notes as a **MIDI** file: one track per part (bass,
+melody, percussion on the General MIDI drum channel, drone and grains), placed
+on the transport's beat grid with a tempo map, ready to drop into a DAW.
 
 **Saved gardens** store the fractal, listener position and musical settings in
 the browser (volume and layer mutes are left out). Any garden can be shared as

@@ -32,6 +32,24 @@ export interface GardenState {
   period: number; // 0 when chaotic
 }
 
+/** MIDI parts; texture splits into the drone and the grain cloud. */
+export type Part = "bass" | "melody" | "drums" | "drone" | "grains";
+
+/** A note as played, for MIDI capture. Times are audio-context seconds. */
+export interface NoteEvent {
+  part: Part;
+  pitch: number; // MIDI note number
+  time: number;
+  duration: number; // seconds
+  velocity: number; // 0..1
+  bpm: number; // tempo setting when played
+}
+
+// General MIDI drum notes
+const KICK = 36;
+const SNARE = 38;
+const CLOSED_HAT = 42;
+
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const midiToFreq = (m: number) => Tone.Frequency(m, "midi").toFrequency();
@@ -40,6 +58,8 @@ export class ChaoticGarden {
   /** performance.now() of each layer's latest note, for the UI activity lights. */
   readonly activity: Record<Layer, number> = { bass: 0, melody: 0, percussion: 0, texture: 0 };
   readonly state: GardenState = { lambda: 0, period: 0 };
+  /** Receives every audible note while set (muted layers are skipped). */
+  onNote: ((e: NoteEvent) => void) | null = null;
 
   private settings: GardenSettings;
   private rhythmOrbit = new Orbit(3.4, 3.4, [0, 1]);
@@ -79,6 +99,11 @@ export class ChaoticGarden {
 
   get isPlaying() {
     return this.playing;
+  }
+
+  /** The tempo setting in BPM (the transport may still be ramping toward it). */
+  get tempo() {
+    return this.settings.tempo;
   }
 
   async start() {
@@ -211,6 +236,12 @@ export class ChaoticGarden {
     Tone.getDraw().schedule(() => (this.activity[layer] = performance.now()), time);
   }
 
+  private emit(layer: Layer, part: Part, pitch: number, time: number, duration: number, velocity: number) {
+    if (this.onNote && !this.settings.muted[layer]) {
+      this.onNote({ part, pitch, time, duration, velocity, bpm: this.settings.tempo });
+    }
+  }
+
   private tick(time: number) {
     const { structure: s, chaos, root } = this.settings;
     const scale = SCALES[this.settings.scale];
@@ -227,8 +258,11 @@ export class ChaoticGarden {
       this.bassCount++;
       this.chordRoot = degree;
       const note = degreeToMidi(degree, scale, root, 1);
-      this.bass.triggerAttackRelease(midiToFreq(note), sixteenth * bassEvery * lerp(0.95, 0.6, s), time, lerp(0.6, 0.9, s));
+      const length = sixteenth * bassEvery * lerp(0.95, 0.6, s);
+      const velocity = lerp(0.6, 0.9, s);
+      this.bass.triggerAttackRelease(midiToFreq(note), length, time, velocity);
       this.flash("bass", time);
+      this.emit("bass", "bass", note, time, length, velocity);
     }
 
     // ---- Melody: orbit picks the note, Structure limits leaps and favours chord tones
@@ -251,8 +285,10 @@ export class ChaoticGarden {
         const jitter = Math.random() * 0.5 * sixteenth * (1 - s);
         const accent = step % 16 === 0 ? 1 : 0.75;
         const length = sixteenth * melodyEvery * lerp(2.5, 0.9, s);
-        this.melody.triggerAttackRelease(midiToFreq(note), length, time + jitter, accent * lerp(0.5, 0.8, s));
+        const velocity = accent * lerp(0.5, 0.8, s);
+        this.melody.triggerAttackRelease(midiToFreq(note), length, time + jitter, velocity);
         this.flash("melody", time + jitter);
+        this.emit("melody", "melody", note, time + jitter, length, velocity);
       }
     }
 
@@ -269,16 +305,20 @@ export class ChaoticGarden {
     let hit = false;
     if (this.pending.kick && (!quantised || step % 4 === 0)) {
       this.kick.triggerAttackRelease("C1", "8n", time + jitter, 0.9);
+      this.emit("percussion", "drums", KICK, time + jitter, sixteenth, 0.9);
       this.pending.kick = false;
       hit = true;
     }
     if (this.pending.snare && (!quantised || step % 8 === 4)) {
       this.snare.triggerAttackRelease("16n", time + jitter, 0.5);
+      this.emit("percussion", "drums", SNARE, time + jitter, sixteenth, 0.5);
       this.pending.snare = false;
       hit = true;
     }
     if (this.pending.hat) {
-      this.hat.triggerAttackRelease(400, "32n", time + jitter, 0.3 + Math.random() * 0.3);
+      const velocity = 0.3 + Math.random() * 0.3;
+      this.hat.triggerAttackRelease(400, "32n", time + jitter, velocity);
+      this.emit("percussion", "drums", CLOSED_HAT, time + jitter, sixteenth / 2, velocity);
       this.pending.hat = false;
       hit = true;
     }
@@ -291,10 +331,17 @@ export class ChaoticGarden {
     this.windGain.gain.rampTo(chaosAmount * lerp(0.25, 0.08, s), sixteenth * 4, time);
     this.windFilter.frequency.rampTo(300 + x * 3000, sixteenth, time);
     if (Math.random() < chaosAmount * 0.5 + chaos * 0.1) {
-      const degree = Math.floor(Math.random() * scale.length * 2);
+      const note = degreeToMidi(Math.floor(Math.random() * scale.length * 2), scale, root, 6);
       const offset = Math.random() * sixteenth;
-      this.grains.triggerAttackRelease(midiToFreq(degreeToMidi(degree, scale, root, 6)), 0.05, time + offset, 0.2 + Math.random() * 0.3);
+      const velocity = 0.2 + Math.random() * 0.3;
+      this.grains.triggerAttackRelease(midiToFreq(note), 0.05, time + offset, velocity);
       this.flash("texture", time + offset);
+      this.emit("texture", "grains", note, time + offset, 0.05, velocity);
+    }
+    // The drone sounds continuously; for MIDI it becomes a held root and fifth each bar
+    if (step % 16 === 0) {
+      this.emit("texture", "drone", 36 + root, time, sixteenth * 16, 0.5);
+      this.emit("texture", "drone", 43 + root, time, sixteenth * 16, 0.4);
     }
   }
 }

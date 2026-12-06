@@ -307,8 +307,14 @@ body {
 
 .recording-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr auto;
+  grid-template-columns: auto 1fr 1fr 1fr auto;
+  align-items: center;
   gap: 6px;
+}
+
+.save-label {
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .recording-actions .secondary {

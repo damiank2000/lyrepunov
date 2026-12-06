@@ -32,7 +32,7 @@ export function RecorderPanel({ garden, playing, ensurePlaying }: Props) {
     setError(null);
     try {
       await ensurePlaying();
-      await recorderRef.current.start(garden.output!);
+      await recorderRef.current.start(garden);
       setElapsed(0);
       setRecording(true);
     } catch (e) {
@@ -81,6 +81,12 @@ export function RecorderPanel({ garden, playing, ensurePlaying }: Props) {
     }
   };
 
+  const saveMidi = (rec: Recording) => {
+    const url = URL.createObjectURL(rec.midi);
+    download(url, `${rec.name}.mid`);
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+
   const remove = (rec: Recording) => {
     URL.revokeObjectURL(rec.url);
     setRecordings((list) => list.filter((r) => r.id !== rec.id));
@@ -112,11 +118,24 @@ export function RecorderPanel({ garden, playing, ensurePlaying }: Props) {
               </div>
               <audio controls src={rec.url} preload="metadata" />
               <div className="recording-actions">
-                <button className="secondary" onClick={() => saveWav(rec)} disabled={converting === rec.id}>
-                  {converting === rec.id ? "Converting…" : "Save WAV"}
+                <span className="save-label">Save</span>
+                <button className="secondary" onClick={() => saveWav(rec)} disabled={converting === rec.id} title="Uncompressed audio">
+                  {converting === rec.id ? "…" : "WAV"}
                 </button>
-                <button className="secondary" onClick={() => download(rec.url, `${rec.name}.${rec.extension}`)}>
-                  Save .{rec.extension}
+                <button
+                  className="secondary"
+                  onClick={() => download(rec.url, `${rec.name}.${rec.extension}`)}
+                  title="Compressed audio, as recorded"
+                >
+                  .{rec.extension}
+                </button>
+                <button
+                  className="secondary"
+                  onClick={() => saveMidi(rec)}
+                  disabled={rec.midiNotes === 0}
+                  title={rec.midiNotes ? `${rec.midiNotes} notes, one track per layer` : "No notes were played"}
+                >
+                  MIDI
                 </button>
                 <button className="secondary icon" onClick={() => remove(rec)} title="Delete recording" aria-label="Delete recording">
                   ✕

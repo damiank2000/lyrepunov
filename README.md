@@ -16,6 +16,9 @@ orbit of the logistic map at that point drive four musical layers:
 Controls: **Chaos** (Predictable → Unstable), **Tempo** (BPM) and **Musical
 structure** (Free-form ambient → Melodic and rhythmic).
 
+**Record** captures the master output. Each take can be played back in the
+page and saved as WAV, or in the browser's compressed format (WebM or Ogg).
+
 ## Development
 
 ```bash

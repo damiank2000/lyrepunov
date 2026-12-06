@@ -7,6 +7,7 @@ import { COLOR_SCHEMES } from "./render/colorSchemes";
 import { FractalCanvas } from "./render/FractalCanvas";
 import { ActivityLights } from "./ui/ActivityLights";
 import { NumberField, Section, Select, Slider } from "./ui/controls";
+import { RecorderPanel } from "./ui/RecorderPanel";
 
 const PRESETS: { name: string; sequence: string; view: View }[] = [
   { name: "Swallow (AB)", sequence: "AB", view: DEFAULT_VIEW },
@@ -99,6 +100,13 @@ export function App() {
     }
   }, [garden]);
 
+  const ensurePlaying = useCallback(async () => {
+    if (!garden.isPlaying) {
+      await garden.start();
+      setPlaying(true);
+    }
+  }, [garden]);
+
   // Space bar toggles playback (unless typing in a field)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -165,6 +173,8 @@ export function App() {
         </button>
 
         <ActivityLights garden={garden} muted={settings.muted} onToggle={toggleLayer} />
+
+        <RecorderPanel garden={garden} playing={playing} ensurePlaying={ensurePlaying} />
 
         <Section title="Music">
           <Slider

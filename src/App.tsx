@@ -7,6 +7,7 @@ import { COLOR_SCHEMES } from "./render/colorSchemes";
 import { FractalCanvas } from "./render/FractalCanvas";
 import { ActivityLights } from "./ui/ActivityLights";
 import { NumberField, Section, Select, Slider } from "./ui/controls";
+import { MixerPanel } from "./ui/MixerPanel";
 import { RecorderPanel } from "./ui/RecorderPanel";
 import { SavedPanel } from "./ui/SavedPanel";
 import { DEFAULT_SNAPSHOT, snapshotFromHash, type Snapshot } from "./presets/snapshot";
@@ -31,6 +32,7 @@ const INITIAL_SETTINGS: GardenSettings = {
   root: INITIAL.root,
   volume: -8,
   muted: { bass: false, melody: false, percussion: false, texture: false },
+  mix: INITIAL.mix,
 };
 
 const schemeIndexOf = (name: string) => Math.max(0, COLOR_SCHEMES.findIndex((s) => s.name === name));
@@ -161,6 +163,7 @@ export function App() {
     root: settings.root,
     evolve,
     evolveSpeed,
+    mix: settings.mix,
   });
 
   const getThumbnail = (s: Snapshot) =>
@@ -175,7 +178,7 @@ export function App() {
     setIterations(s.iterations);
     setSchemeIndex(schemeIndexOf(s.scheme));
     moveListener(s.listener);
-    setSettings((cur) => ({ ...cur, chaos: s.chaos, structure: s.structure, tempo: s.tempo, scale: s.scale, root: s.root }));
+    setSettings((cur) => ({ ...cur, chaos: s.chaos, structure: s.structure, tempo: s.tempo, scale: s.scale, root: s.root, mix: s.mix }));
     setEvolve(s.evolve);
     setEvolveSpeed(s.evolveSpeed);
   };
@@ -274,6 +277,10 @@ export function App() {
             format={(v) => `${v} dB`}
             onChange={(volume) => updateSettings({ volume })}
           />
+        </Section>
+
+        <Section title="Mixer">
+          <MixerPanel mix={settings.mix} onChange={(mix) => updateSettings({ mix })} />
         </Section>
 
         <Section title="Saved gardens">

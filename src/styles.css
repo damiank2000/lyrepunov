@@ -410,6 +410,81 @@ body {
   padding: 6px 9px;
 }
 
+.mixer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.strip {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.strip summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.strip summary::-webkit-details-marker {
+  display: none;
+}
+
+.strip summary::after {
+  content: "▸";
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.strip[open] summary::after {
+  transform: rotate(90deg);
+}
+
+.strip-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.strip-name {
+  flex: 1;
+}
+
+.strip-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.strip-fx {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: var(--c);
+  border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+}
+
+.strip-changed {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.strip-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 10px 12px;
+}
+
 .section {
   display: flex;
   flex-direction: column;

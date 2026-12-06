@@ -1,6 +1,10 @@
 import * as Tone from "tone";
 import { attractorCycle, lyapunov, Orbit, type Point, type Sequence } from "../engine/lyapunov";
+import { Channel } from "./channel";
+import { LAYERS, type Layer, type Mix } from "./mix";
 import { degreeToMidi, SCALES, type ScaleName } from "./scales";
+
+export { LAYERS, type Layer };
 
 /**
  * Chaotic Garden: generative music driven by the Lyapunov system at the
@@ -14,9 +18,6 @@ import { degreeToMidi, SCALES, type ScaleName } from "./scales";
  * Structure moves the whole piece from free-form ambient (0) to rhythmic/melodic (1).
  */
 
-export type Layer = "bass" | "melody" | "percussion" | "texture";
-export const LAYERS: Layer[] = ["bass", "melody", "percussion", "texture"];
-
 export interface GardenSettings {
   chaos: number; // 0..1
   structure: number; // 0..1
@@ -25,6 +26,7 @@ export interface GardenSettings {
   root: number; // pitch class, 0 = C
   volume: number; // dB
   muted: Record<Layer, boolean>;
+  mix: Mix;
 }
 
 export interface GardenState {
@@ -76,9 +78,8 @@ export class ChaoticGarden {
 
   // Audio graph, built on first start (browsers require a user gesture)
   private master!: Tone.Volume;
-  private reverb!: Tone.Reverb;
-  private delay!: Tone.FeedbackDelay;
-  private layerVolume!: Record<Layer, Tone.Volume>;
+  private reverbReturn!: Tone.Gain;
+  private channels!: Record<Layer, Channel>;
   private bass!: Tone.MonoSynth;
   private melody!: Tone.PolySynth;
   private kick!: Tone.MembraneSynth;
@@ -153,14 +154,18 @@ export class ChaoticGarden {
 
   private build() {
     this.master = new Tone.Volume(this.settings.volume).toDestination();
-    this.reverb = new Tone.Reverb({ decay: 7, wet: 0.4 }).connect(this.master);
-    this.delay = new Tone.FeedbackDelay({ delayTime: "8n.", feedback: 0.35, wet: 0.25 }).connect(this.reverb);
 
-    this.layerVolume = {
-      bass: new Tone.Volume(-6).connect(this.master),
-      melody: new Tone.Volume(-10).connect(this.delay),
-      percussion: new Tone.Volume(-8).connect(this.master),
-      texture: new Tone.Volume(-8).connect(this.reverb),
+    // Shared effects, fed by each channel's sends. The delay's echoes also get some reverb.
+    this.reverbReturn = new Tone.Gain(1).connect(this.master);
+    const reverb = new Tone.Reverb({ decay: 7, wet: 1 }).connect(this.reverbReturn);
+    const delay = new Tone.FeedbackDelay({ delayTime: "8n.", feedback: 0.35, wet: 1 }).connect(this.master);
+    delay.connect(new Tone.Gain(0.3).connect(reverb));
+
+    this.channels = {
+      bass: new Channel(this.master, reverb, delay),
+      melody: new Channel(this.master, reverb, delay),
+      percussion: new Channel(this.master, reverb, delay),
+      texture: new Channel(this.master, reverb, delay),
     };
 
     this.bass = new Tone.MonoSynth({
@@ -168,19 +173,19 @@ export class ChaoticGarden {
       filter: { Q: 2, type: "lowpass", rolloff: -24 },
       envelope: { attack: 0.01, decay: 0.3, sustain: 0.5, release: 0.4 },
       filterEnvelope: { attack: 0.005, decay: 0.25, sustain: 0.2, release: 0.5, baseFrequency: 70, octaves: 2.5 },
-    }).connect(this.layerVolume.bass);
+    }).connect(this.channels.bass.input);
 
     this.melody = new Tone.PolySynth(Tone.Synth, {
       oscillator: { type: "triangle" },
       envelope: { attack: 0.02, decay: 0.2, sustain: 0.3, release: 0.8 },
-    }).connect(this.layerVolume.melody);
+    }).connect(this.channels.melody.input);
     this.melody.maxPolyphony = 12;
 
     this.kick = new Tone.MembraneSynth({ pitchDecay: 0.04, octaves: 6, envelope: { attack: 0.001, decay: 0.35, sustain: 0 } }).connect(
-      this.layerVolume.percussion,
+      this.channels.percussion.input,
     );
     this.snare = new Tone.NoiseSynth({ noise: { type: "white" }, envelope: { attack: 0.001, decay: 0.14, sustain: 0 } }).connect(
-      this.layerVolume.percussion,
+      this.channels.percussion.input,
     );
     this.hat = new Tone.MetalSynth({
       envelope: { attack: 0.001, decay: 0.05, release: 0.01 },
@@ -189,22 +194,22 @@ export class ChaoticGarden {
       resonance: 5000,
       octaves: 1.5,
       volume: -16,
-    }).connect(this.layerVolume.percussion);
+    }).connect(this.channels.percussion.input);
 
-    this.droneGain = new Tone.Gain(0.25).connect(this.layerVolume.texture);
+    this.droneGain = new Tone.Gain(0.25).connect(this.channels.texture.input);
     this.droneFilter = new Tone.Filter({ type: "lowpass", frequency: 400, Q: 1 }).connect(this.droneGain);
     this.drone = new Tone.FatOscillator({ type: "sawtooth", count: 3, spread: 20 }).connect(this.droneFilter);
     this.droneFifth = new Tone.FatOscillator({ type: "sawtooth", count: 3, spread: 20, volume: -6 }).connect(this.droneFilter);
 
-    this.windGain = new Tone.Gain(0).connect(this.layerVolume.texture);
+    this.windGain = new Tone.Gain(0).connect(this.channels.texture.input);
     this.windFilter = new Tone.Filter({ type: "bandpass", frequency: 800, Q: 4 }).connect(this.windGain);
     this.wind = new Tone.Noise("pink").connect(this.windFilter);
 
     this.grains = new Tone.PolySynth(Tone.Synth, {
       oscillator: { type: "sine" },
       envelope: { attack: 0.003, decay: 0.09, sustain: 0, release: 0.12 },
-      volume: -14,
-    }).connect(this.delay);
+      volume: -4,
+    }).connect(this.channels.texture.input);
     this.grains.maxPolyphony = 16;
 
     new Tone.Loop((time) => this.tick(time), "16n").start(0);
@@ -212,15 +217,15 @@ export class ChaoticGarden {
   }
 
   private applySettings() {
-    const { tempo, volume, structure: s, muted, root } = this.settings;
+    const { tempo, volume, structure: s, muted, root, mix } = this.settings;
     Tone.getTransport().bpm.rampTo(tempo, 0.3);
     this.master.volume.rampTo(volume, 0.1);
-    for (const layer of LAYERS) this.layerVolume[layer].mute = muted[layer];
 
     // Free-form: washy and soft. Melodic: drier, punchier, percussion forward.
-    this.reverb.wet.rampTo(lerp(0.6, 0.22, s), 0.5);
-    this.layerVolume.percussion.volume.rampTo(lerp(-22, -6, s), 0.5);
-    this.layerVolume.texture.volume.rampTo(lerp(-6, -16, s), 0.5);
+    // The user's mix applies on top of these levels.
+    const baseDb: Record<Layer, number> = { bass: -6, melody: -10, percussion: lerp(-22, -6, s), texture: lerp(-6, -16, s) };
+    for (const layer of LAYERS) this.channels[layer].apply(mix[layer], baseDb[layer], muted[layer]);
+    this.reverbReturn.gain.rampTo(lerp(1.5, 0.55, s), 0.5);
     this.melody.set({
       oscillator: { type: s < 0.4 ? "sine" : "triangle" },
       envelope: { attack: lerp(0.25, 0.01, s), release: lerp(2.5, 0.35, s) },

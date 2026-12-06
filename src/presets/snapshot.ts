@@ -1,10 +1,11 @@
+import { DEFAULT_MIX, sanitizeMix, type Mix } from "../audio/mix";
 import { SCALES, type ScaleName } from "../audio/scales";
 import { DEFAULT_VIEW, parseSequence, type Point, type View } from "../engine/lyapunov";
 
 /**
  * Everything that defines a garden: the fractal, where the listener stands and
- * the musical settings. Volume and layer mutes are listening preferences and
- * are deliberately left out.
+ * the musical settings, including the mixer. Master volume and layer mutes are
+ * listening preferences and are deliberately left out.
  */
 export interface Snapshot {
   v: 1;
@@ -20,6 +21,7 @@ export interface Snapshot {
   root: number;
   evolve: boolean;
   evolveSpeed: number;
+  mix: Mix;
 }
 
 export const DEFAULT_SNAPSHOT: Snapshot = {
@@ -36,6 +38,7 @@ export const DEFAULT_SNAPSHOT: Snapshot = {
   root: 9, // A
   evolve: true,
   evolveSpeed: 0.4,
+  mix: DEFAULT_MIX,
 };
 
 type Obj = Record<string, unknown>;
@@ -91,6 +94,7 @@ export function sanitizeSnapshot(data: unknown): Snapshot | null {
     root: Math.round(num(o, "root", 0, 11, d.root)),
     evolve: typeof o.evolve === "boolean" ? o.evolve : d.evolve,
     evolveSpeed: num(o, "evolveSpeed", 0, 1, d.evolveSpeed),
+    mix: sanitizeMix(o.mix), // absent in gardens saved before the mixer existed
   };
 }
 

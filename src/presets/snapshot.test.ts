@@ -10,6 +10,10 @@ const custom = {
   chaos: 0.85,
   scale: "Dorian" as const,
   evolve: false,
+  mix: {
+    ...DEFAULT_SNAPSHOT.mix,
+    percussion: { ...DEFAULT_SNAPSHOT.mix.percussion, pan: -0.4, character: "Bitcrusher" as const, amount: 0.8 },
+  },
 };
 
 describe("snapshot encoding", () => {

@@ -16,6 +16,12 @@ orbit of the logistic map at that point drive four musical layers:
 Controls: **Chaos** (Predictable → Unstable), **Tempo** (BPM) and **Musical
 structure** (Free-form ambient → Melodic and rhythmic).
 
+The **Mixer** has a strip per layer: volume and pan, sends to a shared reverb
+and delay, a low-pass tone control, and one character effect (chorus, phaser,
+distortion, bitcrusher or auto-filter) with an amount. Mix settings sit on top
+of the levels Structure sets, so Structure still moves the piece from washy to
+dry.
+
 **Record** captures the master output. Each take can be played back in the
 page and saved as WAV, or in the browser's compressed format (WebM or Ogg).
 It also captures the notes as a **MIDI** file: one track per part (bass,

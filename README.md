@@ -1,1 +1,35 @@
-# lyrepunov
+# lyrepunov — Chaotic Garden
+
+Lyapunov fractals rendered live in the browser and turned into generative music.
+
+A **listening point** wanders across the fractal. The Lyapunov exponent and the
+orbit of the logistic map at that point drive four musical layers:
+
+| Layer      | Driven by                                                                 |
+| ---------- | ------------------------------------------------------------------------- |
+| Bass       | Loops the attractor's cycle in stable regions; holds the root when chaotic |
+| Melody     | Notes picked from a running orbit; Structure limits leaps, favours chord tones |
+| Percussion | Fires when the orbit crosses thresholds; quantised to the beat by Structure |
+| Texture    | Drone, wind and grains that brighten and thicken as chaos rises           |
+| Evolution  | The listener drifts, seeking ground whose chaos matches the Chaos control  |
+
+Controls: **Chaos** (Predictable → Unstable), **Tempo** (BPM) and **Musical
+structure** (Free-form ambient → Melodic and rhythmic).
+
+## Development
+
+```bash
+npm install
+npm run dev     # http://localhost:5173/lyrepunov/
+npm test        # engine unit tests
+npm run build
+```
+
+## Layout
+
+- `src/engine/` — Lyapunov maths and the wandering listener (pure TypeScript, tested)
+- `src/render/` — WebGL2 fractal shader and the interactive canvas
+- `src/audio/` — Chaotic Garden sonification (Tone.js)
+- `src/ui/` — React controls
+
+Pushes to `main` deploy to GitHub Pages via `.github/workflows/deploy.yml`.

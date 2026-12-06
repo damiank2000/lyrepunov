@@ -1,0 +1,289 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChaoticGarden, type GardenSettings, type Layer } from "./audio/garden";
+import { NOTE_NAMES, SCALES, type ScaleName } from "./audio/scales";
+import { stepWalker, type Walker } from "./engine/listener";
+import { DEFAULT_VIEW, parseSequence, type Point, type Sequence, type View } from "./engine/lyapunov";
+import { COLOR_SCHEMES } from "./render/colorSchemes";
+import { FractalCanvas } from "./render/FractalCanvas";
+import { ActivityLights } from "./ui/ActivityLights";
+import { NumberField, Section, Select, Slider } from "./ui/controls";
+
+const PRESETS: { name: string; sequence: string; view: View }[] = [
+  { name: "Swallow (AB)", sequence: "AB", view: DEFAULT_VIEW },
+  { name: "Zircon Zity", sequence: "BBBBBBAAAAAA", view: { aMin: 3.4, aMax: 4, bMin: 2.5, bMax: 3.4 } },
+  { name: "Tangle (AABAB)", sequence: "AABAB", view: DEFAULT_VIEW },
+  { name: "Spires (AAAABBBB)", sequence: "AAAABBBB", view: { aMin: 2.5, aMax: 4, bMin: 2.5, bMax: 4 } },
+  { name: "Lace (ABBBA)", sequence: "ABBBA", view: { aMin: 3, aMax: 4, bMin: 3, bMax: 4 } },
+];
+
+const INITIAL_SETTINGS: GardenSettings = {
+  chaos: 0.4,
+  structure: 0.5,
+  tempo: 96,
+  scale: "Minor pentatonic",
+  root: 9, // A
+  volume: -8,
+  muted: { bass: false, melody: false, percussion: false, texture: false },
+};
+
+const EVOLVE_INTERVAL_MS = 80;
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+
+function inView(p: Point, v: View): Point {
+  return { a: Math.min(v.aMax, Math.max(v.aMin, p.a)), b: Math.min(v.bMax, Math.max(v.bMin, p.b)) };
+}
+
+export function App() {
+  const [seqText, setSeqText] = useState("AB");
+  const [sequence, setSequence] = useState<Sequence>([0, 1]);
+  const [view, setView] = useState<View>(DEFAULT_VIEW);
+  const [iterations, setIterations] = useState(300);
+  const [schemeIndex, setSchemeIndex] = useState(0);
+  const [listener, setListener] = useState<Point>({ a: 3.3, b: 3.6 });
+  const [settings, setSettings] = useState(INITIAL_SETTINGS);
+  const [evolve, setEvolve] = useState(true);
+  const [evolveSpeed, setEvolveSpeed] = useState(0.4);
+  const [playing, setPlaying] = useState(false);
+  const [readout, setReadout] = useState({ lambda: 0, period: 0 });
+
+  const gardenRef = useRef<ChaoticGarden>();
+  gardenRef.current ??= new ChaoticGarden(INITIAL_SETTINGS);
+  const garden = gardenRef.current;
+
+  const walker = useRef<Walker>({ ...listener, heading: Math.random() * Math.PI * 2 });
+
+  const moveListener = useCallback((p: Point) => {
+    walker.current = { ...walker.current, ...p };
+    setListener(p);
+  }, []);
+
+  const changeView = useCallback((v: View) => {
+    setView(v);
+    // Keep the listener on screen so the walk can't get stuck outside the view
+    setListener((p) => {
+      const clamped = inView(p, v);
+      walker.current = { ...walker.current, ...clamped };
+      return clamped;
+    });
+  }, []);
+
+  const updateSettings = (patch: Partial<GardenSettings>) => setSettings((s) => ({ ...s, ...patch }));
+
+  useEffect(() => garden.update(settings), [garden, settings]);
+
+  useEffect(() => {
+    garden.setListener(listener, sequence);
+    setReadout({ ...garden.state });
+  }, [garden, listener, sequence]);
+
+  // Evolution: the listener wanders, seeking regions that match the Chaos setting
+  const latest = useRef({ view, sequence, chaos: settings.chaos, evolveSpeed });
+  latest.current = { view, sequence, chaos: settings.chaos, evolveSpeed };
+  useEffect(() => {
+    if (!playing || !evolve) return;
+    const id = setInterval(() => {
+      const { view: v, sequence: seq, chaos, evolveSpeed: speed } = latest.current;
+      walker.current = stepWalker(walker.current, v, seq, chaos, 0.001 + speed * 0.011);
+      setListener({ a: walker.current.a, b: walker.current.b });
+    }, EVOLVE_INTERVAL_MS);
+    return () => clearInterval(id);
+  }, [playing, evolve]);
+
+  const togglePlay = useCallback(async () => {
+    if (garden.isPlaying) {
+      garden.stop();
+      setPlaying(false);
+    } else {
+      await garden.start();
+      setPlaying(true);
+    }
+  }, [garden]);
+
+  // Space bar toggles playback (unless typing in a field)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement).tagName;
+      if (e.code === "Space" && tag !== "INPUT" && tag !== "SELECT" && tag !== "TEXTAREA") {
+        e.preventDefault();
+        togglePlay();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [togglePlay]);
+
+  const onSequenceText = (text: string) => {
+    setSeqText(text);
+    const parsed = parseSequence(text);
+    if (parsed) setSequence(parsed);
+  };
+
+  const applyPreset = (name: string) => {
+    const preset = PRESETS.find((p) => p.name === name);
+    if (!preset) return;
+    onSequenceText(preset.sequence);
+    changeView(preset.view);
+    moveListener({ a: (preset.view.aMin + preset.view.aMax) / 2, b: (preset.view.bMin + preset.view.bMax) / 2 });
+  };
+
+  const toggleLayer = (layer: Layer) =>
+    setSettings((s) => ({ ...s, muted: { ...s.muted, [layer]: !s.muted[layer] } }));
+
+  const sequenceValid = parseSequence(seqText) !== null;
+  const region = readout.lambda < -0.05 ? "Stable" : readout.lambda > 0.05 ? "Chaotic" : "Edge of chaos";
+
+  return (
+    <div className="app">
+      <main className="stage">
+        <FractalCanvas
+          view={view}
+          sequence={sequence}
+          iterations={iterations}
+          scheme={COLOR_SCHEMES[schemeIndex]}
+          listener={listener}
+          onListenerMove={moveListener}
+          onViewChange={changeView}
+        />
+        <div className="readout">
+          <span>a {listener.a.toFixed(4)}</span>
+          <span>b {listener.b.toFixed(4)}</span>
+          <span>λ {readout.lambda.toFixed(3)}</span>
+          <span className={`region region-${region.split(" ")[0].toLowerCase()}`}>{region}</span>
+          {readout.period > 0 && <span>period {readout.period}</span>}
+        </div>
+        <p className="tip">Drag to pan · scroll to zoom · click or drag the marker to move the listener</p>
+      </main>
+
+      <aside className="panel">
+        <header className="title">
+          <h1>Chaotic Garden</h1>
+          <p>Lyapunov fractals, heard</p>
+        </header>
+
+        <button className={`play${playing ? " playing" : ""}`} onClick={togglePlay}>
+          {playing ? "■ Stop" : "▶ Play"}
+        </button>
+
+        <ActivityLights garden={garden} muted={settings.muted} onToggle={toggleLayer} />
+
+        <Section title="Music">
+          <Slider
+            label="Chaos"
+            value={settings.chaos}
+            min={0}
+            max={1}
+            step={0.01}
+            format={pct}
+            ends={["Predictable", "Unstable"]}
+            hint="Steers the wandering listener toward stable or chaotic ground"
+            onChange={(chaos) => updateSettings({ chaos })}
+          />
+          <Slider
+            label="Tempo"
+            value={settings.tempo}
+            min={40}
+            max={180}
+            format={(v) => `${v} BPM`}
+            onChange={(tempo) => updateSettings({ tempo })}
+          />
+          <Slider
+            label="Musical structure"
+            value={settings.structure}
+            min={0}
+            max={1}
+            step={0.01}
+            format={pct}
+            ends={["Free-form", "Melodic"]}
+            onChange={(structure) => updateSettings({ structure })}
+          />
+          <div className="row">
+            <Select
+              label="Scale"
+              value={settings.scale}
+              options={Object.keys(SCALES).map((s) => ({ value: s as ScaleName, label: s }))}
+              onChange={(scale) => updateSettings({ scale })}
+            />
+            <Select
+              label="Key"
+              value={settings.root}
+              options={NOTE_NAMES.map((n, i) => ({ value: i, label: n }))}
+              onChange={(root) => updateSettings({ root })}
+            />
+          </div>
+          <Slider
+            label="Volume"
+            value={settings.volume}
+            min={-40}
+            max={0}
+            format={(v) => `${v} dB`}
+            onChange={(volume) => updateSettings({ volume })}
+          />
+        </Section>
+
+        <Section title="Evolution">
+          <label className="check">
+            <input type="checkbox" checked={evolve} onChange={(e) => setEvolve(e.target.checked)} />
+            Listener wanders while playing
+          </label>
+          <Slider
+            label="Drift speed"
+            value={evolveSpeed}
+            min={0}
+            max={1}
+            step={0.01}
+            format={pct}
+            onChange={setEvolveSpeed}
+          />
+        </Section>
+
+        <Section title="Fractal">
+          <Select
+            label="Preset"
+            value=""
+            options={[{ value: "", label: "Choose a preset…" }, ...PRESETS.map((p) => ({ value: p.name, label: p.name }))]}
+            onChange={applyPreset}
+          />
+          <label className="text-field">
+            <span>A/B sequence</span>
+            <input
+              value={seqText}
+              onChange={(e) => onSequenceText(e.target.value)}
+              aria-invalid={!sequenceValid}
+              spellCheck={false}
+            />
+            {!sequenceValid && <span className="hint error">Use only A and B (up to 64 letters)</span>}
+          </label>
+          <div className="range-grid">
+            <NumberField label="a min" value={view.aMin} onCommit={(aMin) => aMin < view.aMax && changeView({ ...view, aMin })} />
+            <NumberField label="a max" value={view.aMax} onCommit={(aMax) => aMax > view.aMin && changeView({ ...view, aMax })} />
+            <NumberField label="b min" value={view.bMin} onCommit={(bMin) => bMin < view.bMax && changeView({ ...view, bMin })} />
+            <NumberField label="b max" value={view.bMax} onCommit={(bMax) => bMax > view.bMin && changeView({ ...view, bMax })} />
+          </div>
+          <button className="secondary" onClick={() => changeView(DEFAULT_VIEW)}>
+            Reset view
+          </button>
+          <Slider label="Detail (iterations)" value={iterations} min={50} max={1500} step={50} onChange={setIterations} />
+          <div className="swatches" role="radiogroup" aria-label="Colour scheme">
+            {COLOR_SCHEMES.map((scheme, i) => (
+              <button
+                key={scheme.name}
+                role="radio"
+                aria-checked={i === schemeIndex}
+                title={scheme.name}
+                className="swatch"
+                style={{
+                  background: `linear-gradient(90deg, ${[scheme.deep, scheme.stable, scheme.edge, scheme.chaos]
+                    .map((c) => `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`)
+                    .join(",")})`,
+                }}
+                onClick={() => setSchemeIndex(i)}
+              >
+                <span>{scheme.name}</span>
+              </button>
+            ))}
+          </div>
+        </Section>
+      </aside>
+    </div>
+  );
+}

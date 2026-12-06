@@ -1,0 +1,300 @@
+import * as Tone from "tone";
+import { attractorCycle, lyapunov, Orbit, type Point, type Sequence } from "../engine/lyapunov";
+import { degreeToMidi, SCALES, type ScaleName } from "./scales";
+
+/**
+ * Chaotic Garden: generative music driven by the Lyapunov system at the
+ * listener's position.
+ *
+ *  Bass        loops the attractor's cycle; in chaotic regions it holds the root
+ *  Melody      notes chosen from a running orbit, steered toward chord tones by Structure
+ *  Percussion  fires when the orbit crosses thresholds (quantised by Structure)
+ *  Texture     a drone and grain cloud that brighten and thicken with chaos
+ *
+ * Structure moves the whole piece from free-form ambient (0) to rhythmic/melodic (1).
+ */
+
+export type Layer = "bass" | "melody" | "percussion" | "texture";
+export const LAYERS: Layer[] = ["bass", "melody", "percussion", "texture"];
+
+export interface GardenSettings {
+  chaos: number; // 0..1
+  structure: number; // 0..1
+  tempo: number; // BPM
+  scale: ScaleName;
+  root: number; // pitch class, 0 = C
+  volume: number; // dB
+  muted: Record<Layer, boolean>;
+}
+
+export interface GardenState {
+  lambda: number;
+  period: number; // 0 when chaotic
+}
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+const midiToFreq = (m: number) => Tone.Frequency(m, "midi").toFrequency();
+
+export class ChaoticGarden {
+  /** performance.now() of each layer's latest note, for the UI activity lights. */
+  readonly activity: Record<Layer, number> = { bass: 0, melody: 0, percussion: 0, texture: 0 };
+  readonly state: GardenState = { lambda: 0, period: 0 };
+
+  private settings: GardenSettings;
+  private rhythmOrbit = new Orbit(3.4, 3.4, [0, 1]);
+  private melodyOrbit = new Orbit(3.4, 3.4, [0, 1]);
+  private cycle: number[] = [];
+  private step = 0;
+  private bassCount = 0;
+  private chordRoot = 0;
+  private melodyDegree = 7;
+  private prevX = 0.5;
+  private pending = { kick: false, snare: false, hat: false };
+  private built = false;
+  private playing = false;
+
+  // Audio graph, built on first start (browsers require a user gesture)
+  private master!: Tone.Volume;
+  private reverb!: Tone.Reverb;
+  private delay!: Tone.FeedbackDelay;
+  private layerVolume!: Record<Layer, Tone.Volume>;
+  private bass!: Tone.MonoSynth;
+  private melody!: Tone.PolySynth;
+  private kick!: Tone.MembraneSynth;
+  private snare!: Tone.NoiseSynth;
+  private hat!: Tone.MetalSynth;
+  private drone!: Tone.FatOscillator;
+  private droneFifth!: Tone.FatOscillator;
+  private droneFilter!: Tone.Filter;
+  private droneGain!: Tone.Gain;
+  private wind!: Tone.Noise;
+  private windFilter!: Tone.Filter;
+  private windGain!: Tone.Gain;
+  private grains!: Tone.PolySynth;
+
+  constructor(settings: GardenSettings) {
+    this.settings = settings;
+  }
+
+  get isPlaying() {
+    return this.playing;
+  }
+
+  async start() {
+    await Tone.start();
+    if (!this.built) this.build();
+    this.applySettings();
+    this.drone.start();
+    this.droneFifth.start();
+    this.wind.start();
+    Tone.getTransport().start();
+    this.playing = true;
+  }
+
+  stop() {
+    if (!this.built) return;
+    Tone.getTransport().stop();
+    this.drone.stop();
+    this.droneFifth.stop();
+    this.wind.stop();
+    this.melody.releaseAll();
+    this.grains.releaseAll();
+    this.bass.triggerRelease();
+    this.playing = false;
+  }
+
+  /** The node to tap for recording. */
+  get output(): Tone.ToneAudioNode | null {
+    return this.built ? this.master : null;
+  }
+
+  update(settings: GardenSettings) {
+    this.settings = settings;
+    if (this.built) this.applySettings();
+  }
+
+  /** Moves the listening point. Orbits keep their x, so the music morphs rather than restarts. */
+  setListener(p: Point, seq: Sequence) {
+    for (const orbit of [this.rhythmOrbit, this.melodyOrbit]) {
+      orbit.a = p.a;
+      orbit.b = p.b;
+      orbit.seq = seq;
+    }
+    this.state.lambda = Math.max(-3, Math.min(1, lyapunov(p.a, p.b, seq)));
+    this.cycle = this.state.lambda < 0 ? attractorCycle(p.a, p.b, seq, 12, 400) : [];
+    this.state.period = this.cycle.length;
+  }
+
+  private build() {
+    this.master = new Tone.Volume(this.settings.volume).toDestination();
+    this.reverb = new Tone.Reverb({ decay: 7, wet: 0.4 }).connect(this.master);
+    this.delay = new Tone.FeedbackDelay({ delayTime: "8n.", feedback: 0.35, wet: 0.25 }).connect(this.reverb);
+
+    this.layerVolume = {
+      bass: new Tone.Volume(-6).connect(this.master),
+      melody: new Tone.Volume(-10).connect(this.delay),
+      percussion: new Tone.Volume(-8).connect(this.master),
+      texture: new Tone.Volume(-8).connect(this.reverb),
+    };
+
+    this.bass = new Tone.MonoSynth({
+      oscillator: { type: "sawtooth" },
+      filter: { Q: 2, type: "lowpass", rolloff: -24 },
+      envelope: { attack: 0.01, decay: 0.3, sustain: 0.5, release: 0.4 },
+      filterEnvelope: { attack: 0.005, decay: 0.25, sustain: 0.2, release: 0.5, baseFrequency: 70, octaves: 2.5 },
+    }).connect(this.layerVolume.bass);
+
+    this.melody = new Tone.PolySynth(Tone.Synth, {
+      oscillator: { type: "triangle" },
+      envelope: { attack: 0.02, decay: 0.2, sustain: 0.3, release: 0.8 },
+    }).connect(this.layerVolume.melody);
+    this.melody.maxPolyphony = 12;
+
+    this.kick = new Tone.MembraneSynth({ pitchDecay: 0.04, octaves: 6, envelope: { attack: 0.001, decay: 0.35, sustain: 0 } }).connect(
+      this.layerVolume.percussion,
+    );
+    this.snare = new Tone.NoiseSynth({ noise: { type: "white" }, envelope: { attack: 0.001, decay: 0.14, sustain: 0 } }).connect(
+      this.layerVolume.percussion,
+    );
+    this.hat = new Tone.MetalSynth({
+      envelope: { attack: 0.001, decay: 0.05, release: 0.01 },
+      harmonicity: 5.1,
+      modulationIndex: 32,
+      resonance: 5000,
+      octaves: 1.5,
+      volume: -16,
+    }).connect(this.layerVolume.percussion);
+
+    this.droneGain = new Tone.Gain(0.25).connect(this.layerVolume.texture);
+    this.droneFilter = new Tone.Filter({ type: "lowpass", frequency: 400, Q: 1 }).connect(this.droneGain);
+    this.drone = new Tone.FatOscillator({ type: "sawtooth", count: 3, spread: 20 }).connect(this.droneFilter);
+    this.droneFifth = new Tone.FatOscillator({ type: "sawtooth", count: 3, spread: 20, volume: -6 }).connect(this.droneFilter);
+
+    this.windGain = new Tone.Gain(0).connect(this.layerVolume.texture);
+    this.windFilter = new Tone.Filter({ type: "bandpass", frequency: 800, Q: 4 }).connect(this.windGain);
+    this.wind = new Tone.Noise("pink").connect(this.windFilter);
+
+    this.grains = new Tone.PolySynth(Tone.Synth, {
+      oscillator: { type: "sine" },
+      envelope: { attack: 0.003, decay: 0.09, sustain: 0, release: 0.12 },
+      volume: -14,
+    }).connect(this.delay);
+    this.grains.maxPolyphony = 16;
+
+    new Tone.Loop((time) => this.tick(time), "16n").start(0);
+    this.built = true;
+  }
+
+  private applySettings() {
+    const { tempo, volume, structure: s, muted, root } = this.settings;
+    Tone.getTransport().bpm.rampTo(tempo, 0.3);
+    this.master.volume.rampTo(volume, 0.1);
+    for (const layer of LAYERS) this.layerVolume[layer].mute = muted[layer];
+
+    // Free-form: washy and soft. Melodic: drier, punchier, percussion forward.
+    this.reverb.wet.rampTo(lerp(0.6, 0.22, s), 0.5);
+    this.layerVolume.percussion.volume.rampTo(lerp(-22, -6, s), 0.5);
+    this.layerVolume.texture.volume.rampTo(lerp(-6, -16, s), 0.5);
+    this.melody.set({
+      oscillator: { type: s < 0.4 ? "sine" : "triangle" },
+      envelope: { attack: lerp(0.25, 0.01, s), release: lerp(2.5, 0.35, s) },
+    });
+    this.bass.set({ envelope: { attack: lerp(0.3, 0.01, s), release: lerp(2, 0.2, s) } });
+
+    const droneRoot = midiToFreq(36 + root);
+    this.drone.frequency.rampTo(droneRoot, 1);
+    this.droneFifth.frequency.rampTo(droneRoot * 1.5, 1);
+  }
+
+  private flash(layer: Layer, time: number) {
+    Tone.getDraw().schedule(() => (this.activity[layer] = performance.now()), time);
+  }
+
+  private tick(time: number) {
+    const { structure: s, chaos, root } = this.settings;
+    const scale = SCALES[this.settings.scale];
+    const sixteenth = Tone.Time("16n").toSeconds();
+    const { lambda } = this.state;
+    const chaosAmount = clamp01(lambda / 0.6); // 0 when stable, 1 when strongly chaotic
+    const step = this.step++;
+    const x = this.rhythmOrbit.step();
+
+    // ---- Bass: loop the attractor cycle; hold the root when chaotic
+    const bassEvery = s > 0.66 ? 4 : s > 0.33 ? 8 : 16;
+    if (step % bassEvery === 0) {
+      const degree = this.cycle.length ? Math.floor(this.cycle[this.bassCount % this.cycle.length] * scale.length) : 0;
+      this.bassCount++;
+      this.chordRoot = degree;
+      const note = degreeToMidi(degree, scale, root, 1);
+      this.bass.triggerAttackRelease(midiToFreq(note), sixteenth * bassEvery * lerp(0.95, 0.6, s), time, lerp(0.6, 0.9, s));
+      this.flash("bass", time);
+    }
+
+    // ---- Melody: orbit picks the note, Structure limits leaps and favours chord tones
+    const melodyEvery = s > 0.5 ? 2 : 4;
+    if (step % melodyEvery === 0) {
+      const mx = this.melodyOrbit.step();
+      const restChance = lerp(0.55, 0.15, s);
+      if (Math.random() > restChance) {
+        let target = Math.floor(mx * scale.length * 2);
+        if (Math.random() < s) {
+          // Snap to the nearest chord tone (root, third and fifth above the bass)
+          const chord = [0, 2, 4].map((d) => this.chordRoot + d);
+          const candidates = [...chord, ...chord.map((d) => d + scale.length), ...chord.map((d) => d + scale.length * 2)];
+          target = candidates.reduce((best, d) => (Math.abs(d - target) < Math.abs(best - target) ? d : best));
+        }
+        const maxLeap = Math.round(lerp(8, 2, s) + chaos * 3);
+        const leap = Math.max(-maxLeap, Math.min(maxLeap, target - this.melodyDegree));
+        this.melodyDegree = Math.max(0, Math.min(scale.length * 3, this.melodyDegree + leap));
+        const note = degreeToMidi(this.melodyDegree, scale, root, 4);
+        const jitter = Math.random() * 0.5 * sixteenth * (1 - s);
+        const accent = step % 16 === 0 ? 1 : 0.75;
+        const length = sixteenth * melodyEvery * lerp(2.5, 0.9, s);
+        this.melody.triggerAttackRelease(midiToFreq(note), length, time + jitter, accent * lerp(0.5, 0.8, s));
+        this.flash("melody", time + jitter);
+      }
+    }
+
+    // ---- Percussion: threshold crossings of the rhythm orbit
+    if (this.prevX < 0.5 && x >= 0.5) this.pending.kick = true;
+    if (Math.abs(x - this.prevX) > 0.6) this.pending.snare = true;
+    if (this.prevX < 0.8 && x >= 0.8) this.pending.hat = true;
+    this.prevX = x;
+    if (s > 0.8 && step % 16 === 0) this.pending.kick = true; // anchor the downbeat
+
+    // Quantised: hits wait for their grid slot. Free-form: they fire now, loosely.
+    const quantised = s > 0.5;
+    const jitter = quantised ? 0 : Math.random() * 0.5 * sixteenth * (1 - s);
+    let hit = false;
+    if (this.pending.kick && (!quantised || step % 4 === 0)) {
+      this.kick.triggerAttackRelease("C1", "8n", time + jitter, 0.9);
+      this.pending.kick = false;
+      hit = true;
+    }
+    if (this.pending.snare && (!quantised || step % 8 === 4)) {
+      this.snare.triggerAttackRelease("16n", time + jitter, 0.5);
+      this.pending.snare = false;
+      hit = true;
+    }
+    if (this.pending.hat) {
+      this.hat.triggerAttackRelease(400, "32n", time + jitter, 0.3 + Math.random() * 0.3);
+      this.pending.hat = false;
+      hit = true;
+    }
+    if (hit) this.flash("percussion", time + jitter);
+
+    // ---- Texture: brighter, wider drone and denser grains as chaos rises
+    const brightness = clamp01((lambda + 0.6) / 1.2);
+    this.droneFilter.frequency.rampTo(lerp(180, 2200, brightness) * (0.8 + x * 0.4), sixteenth * 2, time);
+    this.drone.spread = lerp(10, 60, chaosAmount);
+    this.windGain.gain.rampTo(chaosAmount * lerp(0.25, 0.08, s), sixteenth * 4, time);
+    this.windFilter.frequency.rampTo(300 + x * 3000, sixteenth, time);
+    if (Math.random() < chaosAmount * 0.5 + chaos * 0.1) {
+      const degree = Math.floor(Math.random() * scale.length * 2);
+      const offset = Math.random() * sixteenth;
+      this.grains.triggerAttackRelease(midiToFreq(degreeToMidi(degree, scale, root, 6)), 0.05, time + offset, 0.2 + Math.random() * 0.3);
+      this.flash("texture", time + offset);
+    }
+  }
+}

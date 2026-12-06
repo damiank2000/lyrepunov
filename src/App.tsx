@@ -33,6 +33,7 @@ const INITIAL_SETTINGS: GardenSettings = {
   volume: -8,
   muted: { bass: false, melody: false, percussion: false, texture: false },
   mix: INITIAL.mix,
+  melodyVoice: INITIAL.melodyVoice,
 };
 
 const schemeIndexOf = (name: string) => Math.max(0, COLOR_SCHEMES.findIndex((s) => s.name === name));
@@ -164,6 +165,7 @@ export function App() {
     evolve,
     evolveSpeed,
     mix: settings.mix,
+    melodyVoice: settings.melodyVoice,
   });
 
   const getThumbnail = (s: Snapshot) =>
@@ -178,7 +180,7 @@ export function App() {
     setIterations(s.iterations);
     setSchemeIndex(schemeIndexOf(s.scheme));
     moveListener(s.listener);
-    setSettings((cur) => ({ ...cur, chaos: s.chaos, structure: s.structure, tempo: s.tempo, scale: s.scale, root: s.root, mix: s.mix }));
+    setSettings((cur) => ({ ...cur, chaos: s.chaos, structure: s.structure, tempo: s.tempo, scale: s.scale, root: s.root, mix: s.mix, melodyVoice: s.melodyVoice }));
     setEvolve(s.evolve);
     setEvolveSpeed(s.evolveSpeed);
   };
@@ -280,7 +282,12 @@ export function App() {
         </Section>
 
         <Section title="Mixer">
-          <MixerPanel mix={settings.mix} onChange={(mix) => updateSettings({ mix })} />
+          <MixerPanel
+            mix={settings.mix}
+            melodyVoice={settings.melodyVoice}
+            onChange={(mix) => updateSettings({ mix })}
+            onMelodyVoiceChange={(melodyVoice) => updateSettings({ melodyVoice })}
+          />
         </Section>
 
         <Section title="Saved gardens">

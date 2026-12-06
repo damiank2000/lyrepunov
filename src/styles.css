@@ -478,6 +478,31 @@ body {
   background: var(--muted);
 }
 
+.strip-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.strip-group legend {
+  padding: 0;
+  margin-bottom: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--c);
+}
+
+.row.even {
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+}
+
 .strip-body {
   display: flex;
   flex-direction: column;

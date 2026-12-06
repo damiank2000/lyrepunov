@@ -1,5 +1,5 @@
 import * as Tone from "tone";
-import { toneToFrequency, type ChannelMix, type Character } from "./mix";
+import { cutoffToFrequency, LFO_MAX_CENTS, lfoFrequency, resonanceToQ, type ChannelMix, type Character } from "./mix";
 
 type CharacterEffect = Tone.Chorus | Tone.Phaser | Tone.Distortion | Tone.BitCrusher | Tone.AutoFilter;
 
@@ -29,16 +29,18 @@ function applyAmount(effect: CharacterEffect, amount: number) {
 
 /**
  * One mixer strip:
- *   input → character effect → low-pass → pan → fader → mute ─┬→ master
- *                                                             ├→ reverb send
- *                                                             └→ delay send
+ *   input → character effect → filter → pan → fader → mute ─┬→ master
+ *                                  ↑                        ├→ reverb send
+ *                     tempo-synced sweep (detune)           └→ delay send
  * Sends are post-fader, so muting or pulling the fader down also silences them.
+ * The sweep moves the filter's detune in cents, so it sweeps evenly in pitch.
  */
 export class Channel {
   readonly input = new Tone.Gain();
   private effect: CharacterEffect | null = null;
   private character: Character = "None";
   private filter = new Tone.Filter({ type: "lowpass", frequency: 20000, Q: 0.7 });
+  private sweep = new Tone.LFO({ frequency: 1, min: 0, max: 0 });
   private panner = new Tone.Panner(0);
   private fader = new Tone.Volume(0);
   private muteGain = new Tone.Gain(1);
@@ -47,6 +49,7 @@ export class Channel {
 
   constructor(master: Tone.InputNode, reverb: Tone.InputNode, delay: Tone.InputNode) {
     this.input.connect(this.filter);
+    this.sweep.connect(this.filter.detune);
     this.filter.chain(this.panner, this.fader, this.muteGain);
     this.muteGain.connect(master);
     this.muteGain.connect(this.reverbSend);
@@ -56,15 +59,34 @@ export class Channel {
   }
 
   /** baseDb is the level Structure sets for this layer; the mix volume is relative to it. */
-  apply(mix: ChannelMix, baseDb: number, muted: boolean) {
+  apply(mix: ChannelMix, baseDb: number, muted: boolean, bpm: number) {
     if (mix.character !== this.character) this.setCharacter(mix.character);
     if (this.effect) applyAmount(this.effect, mix.amount);
-    this.filter.frequency.rampTo(toneToFrequency(mix.tone), 0.1);
+    this.applyFilter(mix, bpm);
     this.panner.pan.rampTo(mix.pan, 0.1);
     this.fader.volume.rampTo(baseDb + mix.volume, 0.3);
     this.muteGain.gain.rampTo(muted ? 0 : 1, 0.05);
     this.reverbSend.gain.rampTo(mix.reverb, 0.1);
     this.delaySend.gain.rampTo(mix.delay, 0.1);
+  }
+
+  private applyFilter(mix: ChannelMix, bpm: number) {
+    const filter = this.filter;
+    if (filter.type !== mix.filterType) filter.type = mix.filterType;
+    if (filter.rolloff !== -mix.slope) filter.rolloff = mix.slope === 24 ? -24 : -12;
+    filter.frequency.rampTo(cutoffToFrequency(mix.cutoff), 0.1);
+    filter.Q.rampTo(resonanceToQ(mix.resonance, mix.slope), 0.1);
+
+    const rate = lfoFrequency(mix.lfoRate, bpm);
+    if (rate > 0 && mix.lfoDepth > 0) {
+      this.sweep.frequency.rampTo(rate, 0.1);
+      this.sweep.min = -mix.lfoDepth * LFO_MAX_CENTS;
+      this.sweep.max = mix.lfoDepth * LFO_MAX_CENTS;
+      if (this.sweep.state !== "started") this.sweep.start();
+    } else if (this.sweep.state === "started") {
+      this.sweep.stop(); // a stopped LFO rests midway between min and max: no detune
+      this.sweep.min = this.sweep.max = 0;
+    }
   }
 
   private setCharacter(character: Character) {

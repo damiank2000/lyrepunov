@@ -1,4 +1,4 @@
-import { DEFAULT_MIX, sanitizeMix, type Mix } from "../audio/mix";
+import { DEFAULT_MELODY_VOICE, DEFAULT_MIX, sanitizeMelodyVoice, sanitizeMix, type MelodyVoice, type Mix } from "../audio/mix";
 import { SCALES, type ScaleName } from "../audio/scales";
 import { DEFAULT_VIEW, parseSequence, type Point, type View } from "../engine/lyapunov";
 
@@ -22,6 +22,7 @@ export interface Snapshot {
   evolve: boolean;
   evolveSpeed: number;
   mix: Mix;
+  melodyVoice: MelodyVoice;
 }
 
 export const DEFAULT_SNAPSHOT: Snapshot = {
@@ -39,6 +40,7 @@ export const DEFAULT_SNAPSHOT: Snapshot = {
   evolve: true,
   evolveSpeed: 0.4,
   mix: DEFAULT_MIX,
+  melodyVoice: DEFAULT_MELODY_VOICE,
 };
 
 type Obj = Record<string, unknown>;
@@ -94,7 +96,9 @@ export function sanitizeSnapshot(data: unknown): Snapshot | null {
     root: Math.round(num(o, "root", 0, 11, d.root)),
     evolve: typeof o.evolve === "boolean" ? o.evolve : d.evolve,
     evolveSpeed: num(o, "evolveSpeed", 0, 1, d.evolveSpeed),
-    mix: sanitizeMix(o.mix), // absent in gardens saved before the mixer existed
+    // Both absent in gardens saved before these features existed
+    mix: sanitizeMix(o.mix),
+    melodyVoice: sanitizeMelodyVoice(o.melodyVoice),
   };
 }
 

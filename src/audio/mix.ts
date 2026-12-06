@@ -1,4 +1,4 @@
-/** Per-layer mixer settings. Pure data, shared by the audio engine, UI and saved gardens. */
+/** Per-layer mixer and melody voice settings. Pure data, shared by the audio engine, UI and saved gardens. */
 
 export type Layer = "bass" | "melody" | "percussion" | "texture";
 export const LAYERS: Layer[] = ["bass", "melody", "percussion", "texture"];
@@ -6,21 +6,60 @@ export const LAYERS: Layer[] = ["bass", "melody", "percussion", "texture"];
 export const CHARACTERS = ["None", "Chorus", "Phaser", "Distortion", "Bitcrusher", "Auto-filter"] as const;
 export type Character = (typeof CHARACTERS)[number];
 
+export const FILTER_TYPES = ["lowpass", "highpass", "bandpass"] as const;
+export type FilterType = (typeof FILTER_TYPES)[number];
+
+export const SLOPES = [12, 24] as const;
+export type Slope = (typeof SLOPES)[number];
+
+/** Filter sweep rates, as beats per cycle, so the sweep follows the tempo. */
+export const LFO_RATES = { Off: 0, "4 bars": 16, "2 bars": 8, "1 bar": 4, "½ note": 2, "¼ note": 1, "⅛ note": 0.5 } as const;
+export type LfoRate = keyof typeof LFO_RATES;
+
 export interface ChannelMix {
   volume: number; // dB, relative to the level Structure sets
   pan: number; // -1 (left) .. 1 (right)
   reverb: number; // send, 0..1
   delay: number; // send, 0..1
-  tone: number; // low-pass filter: 0 dark .. 1 fully open
+  filterType: FilterType;
+  cutoff: number; // 0..1, exponential 20 Hz .. 20 kHz
+  resonance: number; // 0..1
+  slope: Slope; // dB per octave
+  lfoRate: LfoRate;
+  lfoDepth: number; // 0..1, up to ±3 octaves
   character: Character;
   amount: number; // 0..1
 }
 
 export type Mix = Record<Layer, ChannelMix>;
 
-export const VOLUME_RANGE = [-24, 6] as const;
+export const WAVEFORMS = ["Auto", "Sawtooth", "Square", "Pulse", "Supersaw"] as const;
+export type Waveform = (typeof WAVEFORMS)[number];
 
-const flat: ChannelMix = { volume: 0, pan: 0, reverb: 0, delay: 0, tone: 1, character: "None", amount: 0.5 };
+/** The melody synth's sound. "Auto" keeps the Structure-driven sine/triangle. */
+export interface MelodyVoice {
+  waveform: Waveform;
+  envAmount: number; // 0..1, per-note filter envelope (0 = filter fully open)
+  envDecay: number; // 0..1, short pluck .. slow swell
+}
+
+export const VOLUME_RANGE = [-24, 6] as const;
+export const LFO_MAX_CENTS = 3600; // ±3 octaves at full depth
+
+const flat: ChannelMix = {
+  volume: 0,
+  pan: 0,
+  reverb: 0,
+  delay: 0,
+  filterType: "lowpass",
+  cutoff: 1,
+  resonance: 0,
+  slope: 12,
+  lfoRate: "Off",
+  lfoDepth: 0.5,
+  character: "None",
+  amount: 0.5,
+};
 
 export const DEFAULT_MIX: Mix = {
   bass: { ...flat, reverb: 0.05 },
@@ -29,30 +68,69 @@ export const DEFAULT_MIX: Mix = {
   texture: { ...flat, reverb: 0.8, delay: 0.15 },
 };
 
-/** Low-pass cutoff in Hz for a tone setting, on an exponential scale (80 Hz .. 20 kHz). */
-export function toneToFrequency(tone: number): number {
-  return 80 * Math.pow(20000 / 80, Math.min(1, Math.max(0, tone)));
+export const DEFAULT_MELODY_VOICE: MelodyVoice = { waveform: "Auto", envAmount: 0, envDecay: 0.35 };
+
+/** The cutoff that leaves each filter type neutral, used when switching type. */
+export const NEUTRAL_CUTOFF: Record<FilterType, number> = { lowpass: 1, highpass: 0, bandpass: 0.5 };
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+/** Cutoff 0..1 to Hz on an exponential scale (20 Hz .. 20 kHz). */
+export function cutoffToFrequency(cutoff: number): number {
+  return 20 * Math.pow(1000, clamp01(cutoff));
+}
+
+/** Resonance 0..1 to filter Q. 24 dB filters stack two stages, so they peak lower. */
+export function resonanceToQ(resonance: number, slope: Slope): number {
+  const maxQ = slope === 24 ? 10 : 18;
+  return 0.7 * Math.pow(maxQ / 0.7, clamp01(resonance));
+}
+
+/** Filter sweep frequency in Hz at a tempo; 0 when off. */
+export function lfoFrequency(rate: LfoRate, bpm: number): number {
+  const beats = LFO_RATES[rate];
+  return beats ? bpm / 60 / beats : 0;
 }
 
 const num = (v: unknown, min: number, max: number, fallback: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
 
+const oneOf = <T>(list: readonly T[], v: unknown, fallback: T): T => (list.includes(v as T) ? (v as T) : fallback);
+
+const obj = (v: unknown) => (typeof v === "object" && v !== null ? v : {}) as Record<string, unknown>;
+
 /** Validates untrusted mix data; anything missing or invalid falls back to the default. */
 export function sanitizeMix(data: unknown): Mix {
-  const o = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
+  const o = obj(data);
   const mix = {} as Mix;
   for (const layer of LAYERS) {
     const d = DEFAULT_MIX[layer];
-    const c = (typeof o[layer] === "object" && o[layer] !== null ? o[layer] : {}) as Record<string, unknown>;
+    const c = obj(o[layer]);
     mix[layer] = {
       volume: num(c.volume, VOLUME_RANGE[0], VOLUME_RANGE[1], d.volume),
       pan: num(c.pan, -1, 1, d.pan),
       reverb: num(c.reverb, 0, 1, d.reverb),
       delay: num(c.delay, 0, 1, d.delay),
-      tone: num(c.tone, 0, 1, d.tone),
-      character: CHARACTERS.includes(c.character as Character) ? (c.character as Character) : d.character,
+      filterType: oneOf(FILTER_TYPES, c.filterType, d.filterType),
+      // Mixes saved before the full filter had a low-pass "tone" in the same 0..1 form
+      cutoff: num(c.cutoff ?? c.tone, 0, 1, d.cutoff),
+      resonance: num(c.resonance, 0, 1, d.resonance),
+      slope: oneOf(SLOPES, c.slope, d.slope),
+      lfoRate: typeof c.lfoRate === "string" && c.lfoRate in LFO_RATES ? (c.lfoRate as LfoRate) : d.lfoRate,
+      lfoDepth: num(c.lfoDepth, 0, 1, d.lfoDepth),
+      character: oneOf(CHARACTERS, c.character, d.character),
       amount: num(c.amount, 0, 1, d.amount),
     };
   }
   return mix;
+}
+
+export function sanitizeMelodyVoice(data: unknown): MelodyVoice {
+  const o = obj(data);
+  const d = DEFAULT_MELODY_VOICE;
+  return {
+    waveform: oneOf(WAVEFORMS, o.waveform, d.waveform),
+    envAmount: num(o.envAmount, 0, 1, d.envAmount),
+    envDecay: num(o.envDecay, 0, 1, d.envDecay),
+  };
 }

@@ -1,7 +1,7 @@
 import * as Tone from "tone";
 import { attractorCycle, lyapunov, Orbit, type Point, type Sequence } from "../engine/lyapunov";
 import { Channel } from "./channel";
-import { LAYERS, type Layer, type Mix } from "./mix";
+import { LAYERS, type Layer, type MelodyVoice, type Mix, type Waveform } from "./mix";
 import { degreeToMidi, SCALES, type ScaleName } from "./scales";
 
 export { LAYERS, type Layer };
@@ -27,6 +27,7 @@ export interface GardenSettings {
   volume: number; // dB
   muted: Record<Layer, boolean>;
   mix: Mix;
+  melodyVoice: MelodyVoice;
 }
 
 export interface GardenState {
@@ -56,6 +57,17 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const midiToFreq = (m: number) => Tone.Frequency(m, "midi").toFrequency();
 
+// Melody oscillators for each waveform ("Auto" is chosen by Structure), and level
+// trims, measured so each sounds about as loud as the soft default (brighter
+// waveforms sound louder at the same level, so they sit a little lower)
+const WAVE_OSCILLATOR = {
+  Sawtooth: { type: "sawtooth" },
+  Square: { type: "square" },
+  Pulse: { type: "pulse", width: 0.2 },
+  Supersaw: { type: "fatsawtooth", count: 5, spread: 35 },
+} as const;
+const WAVE_TRIM_DB: Record<Waveform, number> = { Auto: 0, Sawtooth: -1, Square: -5.5, Pulse: -3.5, Supersaw: 3 };
+
 export class ChaoticGarden {
   /** performance.now() of each layer's latest note, for the UI activity lights. */
   readonly activity: Record<Layer, number> = { bass: 0, melody: 0, percussion: 0, texture: 0 };
@@ -78,10 +90,11 @@ export class ChaoticGarden {
 
   // Audio graph, built on first start (browsers require a user gesture)
   private master!: Tone.Volume;
+  private clipper!: Tone.WaveShaper;
   private reverbReturn!: Tone.Gain;
   private channels!: Record<Layer, Channel>;
   private bass!: Tone.MonoSynth;
-  private melody!: Tone.PolySynth;
+  private melody!: Tone.PolySynth<Tone.MonoSynth>;
   private kick!: Tone.MembraneSynth;
   private snare!: Tone.NoiseSynth;
   private hat!: Tone.MetalSynth;
@@ -132,7 +145,7 @@ export class ChaoticGarden {
 
   /** The node to tap for recording. */
   get output(): Tone.ToneAudioNode | null {
-    return this.built ? this.master : null;
+    return this.built ? this.clipper : null;
   }
 
   update(settings: GardenSettings) {
@@ -153,7 +166,12 @@ export class ChaoticGarden {
   }
 
   private build() {
-    this.master = new Tone.Volume(this.settings.volume).toDestination();
+    // Output safety for high resonance and distortion: a limiter catches peaks, then a
+    // soft clipper rounds off anything left (unity gain at normal levels, never above -1 dBFS)
+    this.clipper = new Tone.WaveShaper((x) => 0.89 * Math.tanh(x / 0.89), 4096).toDestination();
+    this.clipper.oversample = "2x";
+    const limiter = new Tone.Limiter(-3).connect(this.clipper);
+    this.master = new Tone.Volume(this.settings.volume).connect(limiter);
 
     // Shared effects, fed by each channel's sends. The delay's echoes also get some reverb.
     this.reverbReturn = new Tone.Gain(1).connect(this.master);
@@ -175,9 +193,12 @@ export class ChaoticGarden {
       filterEnvelope: { attack: 0.005, decay: 0.25, sustain: 0.2, release: 0.5, baseFrequency: 70, octaves: 2.5 },
     }).connect(this.channels.bass.input);
 
-    this.melody = new Tone.PolySynth(Tone.Synth, {
+    // Each voice has its own filter, so every note can open and close it (the envelope)
+    this.melody = new Tone.PolySynth(Tone.MonoSynth, {
       oscillator: { type: "triangle" },
       envelope: { attack: 0.02, decay: 0.2, sustain: 0.3, release: 0.8 },
+      filter: { type: "lowpass", rolloff: -24, Q: 0.7 },
+      filterEnvelope: { attack: 0.005, decay: 0.3, sustain: 0.1, release: 0.8, baseFrequency: 20000, octaves: 0 },
     }).connect(this.channels.melody.input);
     this.melody.maxPolyphony = 12;
 
@@ -217,24 +238,37 @@ export class ChaoticGarden {
   }
 
   private applySettings() {
-    const { tempo, volume, structure: s, muted, root, mix } = this.settings;
+    const { tempo, volume, structure: s, muted, root, mix, melodyVoice } = this.settings;
     Tone.getTransport().bpm.rampTo(tempo, 0.3);
     this.master.volume.rampTo(volume, 0.1);
 
     // Free-form: washy and soft. Melodic: drier, punchier, percussion forward.
     // The user's mix applies on top of these levels.
     const baseDb: Record<Layer, number> = { bass: -6, melody: -10, percussion: lerp(-22, -6, s), texture: lerp(-6, -16, s) };
-    for (const layer of LAYERS) this.channels[layer].apply(mix[layer], baseDb[layer], muted[layer]);
+    for (const layer of LAYERS) this.channels[layer].apply(mix[layer], baseDb[layer], muted[layer], tempo);
     this.reverbReturn.gain.rampTo(lerp(1.5, 0.55, s), 0.5);
-    this.melody.set({
-      oscillator: { type: s < 0.4 ? "sine" : "triangle" },
-      envelope: { attack: lerp(0.25, 0.01, s), release: lerp(2.5, 0.35, s) },
-    });
+    this.applyMelodyVoice(melodyVoice, s);
     this.bass.set({ envelope: { attack: lerp(0.3, 0.01, s), release: lerp(2, 0.2, s) } });
 
     const droneRoot = midiToFreq(36 + root);
     this.drone.frequency.rampTo(droneRoot, 1);
     this.droneFifth.frequency.rampTo(droneRoot * 1.5, 1);
+  }
+
+  private applyMelodyVoice(voice: MelodyVoice, s: number) {
+    const { waveform, envAmount: a, envDecay } = voice;
+    this.melody.set({
+      oscillator: waveform === "Auto" ? { type: s < 0.4 ? "sine" : "triangle" } : WAVE_OSCILLATOR[waveform],
+      envelope: { attack: lerp(0.25, 0.01, s), release: lerp(2.5, 0.35, s) },
+      // Envelope amount lowers the resting cutoff and widens the sweep each note makes
+      filter: { Q: 0.7 + a * 5 },
+      filterEnvelope: {
+        baseFrequency: 20000 * Math.pow(120 / 20000, a), // 20 kHz (open) down to 120 Hz
+        octaves: a * 6,
+        decay: 0.05 * Math.pow(30, envDecay), // 50 ms pluck .. 1.5 s swell
+      },
+    });
+    this.melody.volume.rampTo(WAVE_TRIM_DB[waveform], 0.1);
   }
 
   private flash(layer: Layer, time: number) {

@@ -1,72 +1,172 @@
-import { CHARACTERS, DEFAULT_MIX, LAYERS, VOLUME_RANGE, type ChannelMix, type Character, type Layer, type Mix } from "../audio/mix";
+import {
+  CHARACTERS,
+  cutoffToFrequency,
+  DEFAULT_MELODY_VOICE,
+  DEFAULT_MIX,
+  FILTER_TYPES,
+  LAYERS,
+  LFO_RATES,
+  NEUTRAL_CUTOFF,
+  SLOPES,
+  VOLUME_RANGE,
+  WAVEFORMS,
+  type ChannelMix,
+  type Character,
+  type FilterType,
+  type Layer,
+  type LfoRate,
+  type MelodyVoice,
+  type Mix,
+  type Slope,
+  type Waveform,
+} from "../audio/mix";
 import { Select, Slider } from "./controls";
 
 const LABELS: Record<Layer, string> = { bass: "Bass", melody: "Melody", percussion: "Percussion", texture: "Texture" };
+const FILTER_LABELS: Record<FilterType, string> = { lowpass: "Low-pass", highpass: "High-pass", bandpass: "Band-pass" };
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const formatPan = (v: number) => (Math.abs(v) < 0.005 ? "Centre" : `${Math.round(Math.abs(v) * 100)}% ${v < 0 ? "L" : "R"}`);
 const formatDb = (v: number) => `${v > 0 ? "+" : ""}${v} dB`;
+const formatHz = (cutoff: number) => {
+  const f = cutoffToFrequency(cutoff);
+  return f < 1000 ? `${Math.round(f)} Hz` : `${(f / 1000).toFixed(f < 10000 ? 1 : 0)} kHz`;
+};
 
-function isDefault(c: ChannelMix, d: ChannelMix) {
-  return (Object.keys(d) as (keyof ChannelMix)[]).every((k) => c[k] === d[k]);
-}
+const sameAs = <T extends object>(a: T, b: T) => (Object.keys(b) as (keyof T)[]).every((k) => a[k] === b[k]);
 
 interface Props {
   mix: Mix;
+  melodyVoice: MelodyVoice;
   onChange: (mix: Mix) => void;
+  onMelodyVoiceChange: (voice: MelodyVoice) => void;
 }
 
-/** One collapsible strip per layer: level, pan, sends, tone and a character effect. */
-export function MixerPanel({ mix, onChange }: Props) {
+/** One collapsible strip per layer: synth (melody), filter, effect and level. */
+export function MixerPanel({ mix, melodyVoice, onChange, onMelodyVoiceChange }: Props) {
   const set = (layer: Layer, patch: Partial<ChannelMix>) => onChange({ ...mix, [layer]: { ...mix[layer], ...patch } });
+  const setVoice = (patch: Partial<MelodyVoice>) => onMelodyVoiceChange({ ...melodyVoice, ...patch });
 
   return (
     <div className="mixer">
       {LAYERS.map((layer) => {
         const c = mix[layer];
-        const changed = !isDefault(c, DEFAULT_MIX[layer]);
+        const isMelody = layer === "melody";
+        const changed = !sameAs(c, DEFAULT_MIX[layer]) || (isMelody && !sameAs(melodyVoice, DEFAULT_MELODY_VOICE));
+        const reset = () => {
+          onChange({ ...mix, [layer]: DEFAULT_MIX[layer] });
+          if (isMelody) onMelodyVoiceChange(DEFAULT_MELODY_VOICE);
+        };
         return (
           <details key={layer} className={`strip layer-${layer}`}>
             <summary>
               <span className="strip-dot" />
               <span className="strip-name">{LABELS[layer]}</span>
               <span className="strip-summary">
+                {isMelody && melodyVoice.waveform !== "Auto" && <span className="strip-fx">{melodyVoice.waveform}</span>}
+                {c.lfoRate !== "Off" && <span className="strip-fx">Sweep</span>}
                 {c.character !== "None" && <span className="strip-fx">{c.character}</span>}
                 {changed && <span className="strip-changed" title="Changed from default" />}
               </span>
             </summary>
             <div className="strip-body">
-              <Slider
-                label="Volume"
-                value={c.volume}
-                min={VOLUME_RANGE[0]}
-                max={VOLUME_RANGE[1]}
-                format={formatDb}
-                onChange={(volume) => set(layer, { volume })}
-              />
-              <Slider label="Pan" value={c.pan} min={-1} max={1} step={0.05} format={formatPan} onChange={(pan) => set(layer, { pan })} />
-              <Slider label="Reverb send" value={c.reverb} min={0} max={1} step={0.01} format={pct} onChange={(reverb) => set(layer, { reverb })} />
-              <Slider label="Delay send" value={c.delay} min={0} max={1} step={0.01} format={pct} onChange={(delay) => set(layer, { delay })} />
-              <Slider
-                label="Tone"
-                value={c.tone}
-                min={0}
-                max={1}
-                step={0.01}
-                format={(v) => (v >= 0.995 ? "Open" : pct(v))}
-                ends={["Dark", "Open"]}
-                onChange={(tone) => set(layer, { tone })}
-              />
-              <Select
-                label="Character"
-                value={c.character}
-                options={CHARACTERS.map((ch) => ({ value: ch as Character, label: ch }))}
-                onChange={(character) => set(layer, { character })}
-              />
-              {c.character !== "None" && (
-                <Slider label="Amount" value={c.amount} min={0} max={1} step={0.01} format={pct} onChange={(amount) => set(layer, { amount })} />
+              {isMelody && (
+                <fieldset className="strip-group">
+                  <legend>Synth</legend>
+                  <Select
+                    label="Waveform"
+                    value={melodyVoice.waveform}
+                    options={WAVEFORMS.map((w) => ({ value: w as Waveform, label: w === "Auto" ? "Auto (set by Structure)" : w }))}
+                    onChange={(waveform) => setVoice({ waveform })}
+                  />
+                  <Slider
+                    label="Filter envelope"
+                    value={melodyVoice.envAmount}
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    format={(v) => (v === 0 ? "Off" : pct(v))}
+                    hint="Each note opens and closes its own filter"
+                    onChange={(envAmount) => setVoice({ envAmount })}
+                  />
+                  {melodyVoice.envAmount > 0 && (
+                    <Slider
+                      label="Envelope decay"
+                      value={melodyVoice.envDecay}
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      format={(v) => `${Math.round(50 * Math.pow(30, v))} ms`}
+                      ends={["Pluck", "Swell"]}
+                      onChange={(envDecay) => setVoice({ envDecay })}
+                    />
+                  )}
+                </fieldset>
               )}
-              <button className="secondary" disabled={!changed} onClick={() => onChange({ ...mix, [layer]: DEFAULT_MIX[layer] })}>
+
+              <fieldset className="strip-group">
+                <legend>Filter</legend>
+                <div className="row even">
+                  <Select
+                    label="Type"
+                    value={c.filterType}
+                    options={FILTER_TYPES.map((t) => ({ value: t, label: FILTER_LABELS[t] }))}
+                    // Each type starts from its neutral cutoff, so switching never silences the layer
+                    onChange={(filterType) => set(layer, { filterType, cutoff: NEUTRAL_CUTOFF[filterType] })}
+                  />
+                  <Select
+                    label="Slope"
+                    value={c.slope}
+                    options={SLOPES.map((sl) => ({ value: sl as Slope, label: `${sl} dB/oct` }))}
+                    onChange={(slope) => set(layer, { slope })}
+                  />
+                </div>
+                <Slider label="Cutoff" value={c.cutoff} min={0} max={1} step={0.005} format={formatHz} onChange={(cutoff) => set(layer, { cutoff })} />
+                <Slider
+                  label="Resonance"
+                  value={c.resonance}
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  format={pct}
+                  ends={["Smooth", "Squelchy"]}
+                  onChange={(resonance) => set(layer, { resonance })}
+                />
+                <div className="row even">
+                  <Select
+                    label="Sweep"
+                    value={c.lfoRate}
+                    options={(Object.keys(LFO_RATES) as LfoRate[]).map((r) => ({ value: r, label: r }))}
+                    onChange={(lfoRate) => set(layer, { lfoRate })}
+                  />
+                  {c.lfoRate !== "Off" && (
+                    <Slider label="Depth" value={c.lfoDepth} min={0} max={1} step={0.01} format={pct} onChange={(lfoDepth) => set(layer, { lfoDepth })} />
+                  )}
+                </div>
+              </fieldset>
+
+              <fieldset className="strip-group">
+                <legend>Effect</legend>
+                <Select
+                  label="Character"
+                  value={c.character}
+                  options={CHARACTERS.map((ch) => ({ value: ch as Character, label: ch }))}
+                  onChange={(character) => set(layer, { character })}
+                />
+                {c.character !== "None" && (
+                  <Slider label="Amount" value={c.amount} min={0} max={1} step={0.01} format={pct} onChange={(amount) => set(layer, { amount })} />
+                )}
+              </fieldset>
+
+              <fieldset className="strip-group">
+                <legend>Level</legend>
+                <Slider label="Volume" value={c.volume} min={VOLUME_RANGE[0]} max={VOLUME_RANGE[1]} format={formatDb} onChange={(volume) => set(layer, { volume })} />
+                <Slider label="Pan" value={c.pan} min={-1} max={1} step={0.05} format={formatPan} onChange={(pan) => set(layer, { pan })} />
+                <Slider label="Reverb send" value={c.reverb} min={0} max={1} step={0.01} format={pct} onChange={(reverb) => set(layer, { reverb })} />
+                <Slider label="Delay send" value={c.delay} min={0} max={1} step={0.01} format={pct} onChange={(delay) => set(layer, { delay })} />
+              </fieldset>
+
+              <button className="secondary" disabled={!changed} onClick={reset}>
                 Reset {LABELS[layer]}
               </button>
             </div>

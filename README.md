@@ -17,10 +17,15 @@ Controls: **Chaos** (Predictable → Unstable), **Tempo** (BPM) and **Musical
 structure** (Free-form ambient → Melodic and rhythmic).
 
 The **Mixer** has a strip per layer: volume and pan, sends to a shared reverb
-and delay, a low-pass tone control, and one character effect (chorus, phaser,
-distortion, bitcrusher or auto-filter) with an amount. Mix settings sit on top
-of the levels Structure sets, so Structure still moves the piece from washy to
-dry.
+and delay, a resonant filter (low-, high- or band-pass, 12 or 24 dB/oct, with a
+tempo-synced sweep), and one character effect (chorus, phaser, distortion,
+bitcrusher or auto-filter) with an amount. Mix settings sit on top of the levels
+Structure sets, so Structure still moves the piece from washy to dry.
+
+The melody strip also sets the **synth voice**: waveform (Auto, sawtooth,
+square, pulse or supersaw) and a per-note filter envelope for plucks and
+swells. A limiter and soft clipper on the master keep resonant, distorted
+mixes from spiking above −1 dBFS.
 
 **Record** captures the master output. Each take can be played back in the
 page and saved as WAV, or in the browser's compressed format (WebM or Ogg).

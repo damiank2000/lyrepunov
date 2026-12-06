@@ -8,6 +8,9 @@ import { FractalCanvas } from "./render/FractalCanvas";
 import { ActivityLights } from "./ui/ActivityLights";
 import { NumberField, Section, Select, Slider } from "./ui/controls";
 import { RecorderPanel } from "./ui/RecorderPanel";
+import { SavedPanel } from "./ui/SavedPanel";
+import { DEFAULT_SNAPSHOT, snapshotFromHash, type Snapshot } from "./presets/snapshot";
+import { renderThumbnail } from "./render/thumbnail";
 
 const PRESETS: { name: string; sequence: string; view: View }[] = [
   { name: "Swallow (AB)", sequence: "AB", view: DEFAULT_VIEW },
@@ -17,15 +20,20 @@ const PRESETS: { name: string; sequence: string; view: View }[] = [
   { name: "Lace (ABBBA)", sequence: "ABBBA", view: { aMin: 3, aMax: 4, bMin: 3, bMax: 4 } },
 ];
 
+// A shared link (#g=...) opens that garden; read once, at load
+const INITIAL: Snapshot = snapshotFromHash(window.location.hash) ?? DEFAULT_SNAPSHOT;
+
 const INITIAL_SETTINGS: GardenSettings = {
-  chaos: 0.4,
-  structure: 0.5,
-  tempo: 96,
-  scale: "Minor pentatonic",
-  root: 9, // A
+  chaos: INITIAL.chaos,
+  structure: INITIAL.structure,
+  tempo: INITIAL.tempo,
+  scale: INITIAL.scale,
+  root: INITIAL.root,
   volume: -8,
   muted: { bass: false, melody: false, percussion: false, texture: false },
 };
+
+const schemeIndexOf = (name: string) => Math.max(0, COLOR_SCHEMES.findIndex((s) => s.name === name));
 
 const EVOLVE_INTERVAL_MS = 80;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -35,15 +43,15 @@ function inView(p: Point, v: View): Point {
 }
 
 export function App() {
-  const [seqText, setSeqText] = useState("AB");
-  const [sequence, setSequence] = useState<Sequence>([0, 1]);
-  const [view, setView] = useState<View>(DEFAULT_VIEW);
-  const [iterations, setIterations] = useState(300);
-  const [schemeIndex, setSchemeIndex] = useState(0);
-  const [listener, setListener] = useState<Point>({ a: 3.3, b: 3.6 });
+  const [seqText, setSeqText] = useState(INITIAL.sequence);
+  const [sequence, setSequence] = useState<Sequence>(() => parseSequence(INITIAL.sequence)!);
+  const [view, setView] = useState<View>(INITIAL.view);
+  const [iterations, setIterations] = useState(INITIAL.iterations);
+  const [schemeIndex, setSchemeIndex] = useState(() => schemeIndexOf(INITIAL.scheme));
+  const [listener, setListener] = useState<Point>(INITIAL.listener);
   const [settings, setSettings] = useState(INITIAL_SETTINGS);
-  const [evolve, setEvolve] = useState(true);
-  const [evolveSpeed, setEvolveSpeed] = useState(0.4);
+  const [evolve, setEvolve] = useState(INITIAL.evolve);
+  const [evolveSpeed, setEvolveSpeed] = useState(INITIAL.evolveSpeed);
   const [playing, setPlaying] = useState(false);
   const [readout, setReadout] = useState({ lambda: 0, period: 0 });
 
@@ -132,6 +140,44 @@ export function App() {
     onSequenceText(preset.sequence);
     changeView(preset.view);
     moveListener({ a: (preset.view.aMin + preset.view.aMax) / 2, b: (preset.view.bMin + preset.view.bMax) / 2 });
+  };
+
+  // Drop the #g=... from the address bar once loaded, so it doesn't go stale as things change
+  useEffect(() => {
+    if (window.location.hash) history.replaceState(null, "", window.location.pathname + window.location.search);
+  }, []);
+
+  const getSnapshot = (): Snapshot => ({
+    v: 1,
+    sequence: sequence.map((s) => "AB"[s]).join(""), // the last valid sequence, not a half-typed one
+    view,
+    iterations,
+    scheme: COLOR_SCHEMES[schemeIndex].name,
+    listener,
+    chaos: settings.chaos,
+    structure: settings.structure,
+    tempo: settings.tempo,
+    scale: settings.scale,
+    root: settings.root,
+    evolve,
+    evolveSpeed,
+  });
+
+  const getThumbnail = (s: Snapshot) =>
+    renderThumbnail(
+      { view: s.view, sequence: parseSequence(s.sequence)!, iterations: s.iterations, scheme: COLOR_SCHEMES[schemeIndexOf(s.scheme)] },
+      s.listener,
+    );
+
+  const loadSnapshot = (s: Snapshot) => {
+    onSequenceText(s.sequence);
+    setView(s.view);
+    setIterations(s.iterations);
+    setSchemeIndex(schemeIndexOf(s.scheme));
+    moveListener(s.listener);
+    setSettings((cur) => ({ ...cur, chaos: s.chaos, structure: s.structure, tempo: s.tempo, scale: s.scale, root: s.root }));
+    setEvolve(s.evolve);
+    setEvolveSpeed(s.evolveSpeed);
   };
 
   const toggleLayer = (layer: Layer) =>
@@ -227,6 +273,15 @@ export function App() {
             max={0}
             format={(v) => `${v} dB`}
             onChange={(volume) => updateSettings({ volume })}
+          />
+        </Section>
+
+        <Section title="Saved gardens">
+          <SavedPanel
+            getSnapshot={getSnapshot}
+            getThumbnail={getThumbnail}
+            suggestedName={`${sequence.map((s) => "AB"[s]).join("")} · ${region.toLowerCase()}`}
+            onLoad={loadSnapshot}
           />
         </Section>
 

@@ -19,6 +19,10 @@ structure** (Free-form ambient → Melodic and rhythmic).
 **Record** captures the master output. Each take can be played back in the
 page and saved as WAV, or in the browser's compressed format (WebM or Ogg).
 
+**Saved gardens** store the fractal, listener position and musical settings in
+the browser (volume and layer mutes are left out). Any garden can be shared as
+a link that opens the app with exactly that setup.
+
 ## Development
 
 ```bash

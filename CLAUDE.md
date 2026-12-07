@@ -23,6 +23,14 @@ commit. Specifically:
 Before committing, check the README against the change. A commit that changes
 behaviour without touching the README is incomplete.
 
+## Policy: commit and push when done
+
+This is a hobby project, so there is no need to ask first: once a piece of work
+is finished and `npm test` and `npm run build` pass, commit it and push to
+`main` straight away. Every push to `main` deploys to GitHub Pages, so check
+that the deploy run succeeded (`gh run list --limit 1`) before reporting the
+work as live.
+
 ## Working in this repo
 
 - `npm test` and `npm run build` (which type-checks) must pass before committing.

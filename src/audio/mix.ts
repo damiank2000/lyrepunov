@@ -33,7 +33,7 @@ export interface ChannelMix {
 
 export type Mix = Record<Layer, ChannelMix>;
 
-export const WAVEFORMS = ["Auto", "Sawtooth", "Square", "Pulse", "Supersaw"] as const;
+export const WAVEFORMS = ["Auto", "Sawtooth", "Square", "Pulse"] as const;
 export type Waveform = (typeof WAVEFORMS)[number];
 
 /** The melody synth's sound. "Auto" keeps the Structure-driven sine/triangle. */
@@ -41,6 +41,10 @@ export interface MelodyVoice {
   waveform: Waveform;
   envAmount: number; // 0..1, per-note filter envelope (0 = filter fully open)
   envDecay: number; // 0..1, short pluck .. slow swell
+  // Volume envelope, relative to the times Structure sets: -1 .. +1 scales them by ¼× .. 4×
+  // (0 = as Structure sets them), within the limits below
+  attack: number;
+  release: number;
 }
 
 export const VOLUME_RANGE = [-40, 6] as const;
@@ -70,7 +74,27 @@ export const DEFAULT_MIX: Mix = {
   texture: { ...flat, reverb: 0.8, delay: 0.15 },
 };
 
-export const DEFAULT_MELODY_VOICE: MelodyVoice = { waveform: "Auto", envAmount: 0, envDecay: 0.35 };
+export const DEFAULT_MELODY_VOICE: MelodyVoice = { waveform: "Auto", envAmount: 0, envDecay: 0.35, attack: 0, release: 0 };
+
+/** The widest the attack and release sliders scale Structure's times: ¼× at -1, 4× at +1. */
+export const ENVELOPE_SCALE_RANGE = 4;
+/** Seconds. Release is capped because a long release keeps every note's voice running, and each costs CPU. */
+export const ATTACK_LIMITS = [0.002, 1.5] as const;
+export const RELEASE_LIMITS = [0.05, 3] as const;
+
+/**
+ * The melody's volume envelope times in seconds. Structure sets them (slow and soft in Free-form,
+ * quick and tight in Melodic); the voice's attack and release settings scale them.
+ */
+export function melodyEnvelope(structure: number, voice: Pick<MelodyVoice, "attack" | "release">) {
+  const s = clamp01(structure);
+  const scale = (base: number, amount: number, [min, max]: readonly [number, number]) =>
+    Math.min(max, Math.max(min, base * Math.pow(ENVELOPE_SCALE_RANGE, amount)));
+  return {
+    attack: scale(0.25 + (0.01 - 0.25) * s, voice.attack, ATTACK_LIMITS),
+    release: scale(2.5 + (0.35 - 2.5) * s, voice.release, RELEASE_LIMITS),
+  };
+}
 
 /** The cutoff that leaves each filter type neutral, used when switching type. */
 export const NEUTRAL_CUTOFF: Record<FilterType, number> = { lowpass: 1, highpass: 0, bandpass: 0.5 };
@@ -131,8 +155,11 @@ export function sanitizeMelodyVoice(data: unknown): MelodyVoice {
   const o = obj(data);
   const d = DEFAULT_MELODY_VOICE;
   return {
-    waveform: oneOf(WAVEFORMS, o.waveform, d.waveform),
+    // Supersaw was removed (it was the most expensive voice); gardens that used it get the nearest, Sawtooth
+    waveform: o.waveform === "Supersaw" ? "Sawtooth" : oneOf(WAVEFORMS, o.waveform, d.waveform),
     envAmount: num(o.envAmount, 0, 1, d.envAmount),
     envDecay: num(o.envDecay, 0, 1, d.envDecay),
+    attack: num(o.attack, -1, 1, d.attack),
+    release: num(o.release, -1, 1, d.release),
   };
 }

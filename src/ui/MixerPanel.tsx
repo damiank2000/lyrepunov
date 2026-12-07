@@ -3,6 +3,7 @@ import {
   cutoffToFrequency,
   DEFAULT_MELODY_VOICE,
   DEFAULT_MIX,
+  ENVELOPE_SCALE_RANGE,
   FILTER_TYPES,
   LAYERS,
   LFO_RATES,
@@ -25,6 +26,8 @@ const LABELS: Record<Layer, string> = { bass: "Bass", melody: "Melody", percussi
 const FILTER_LABELS: Record<FilterType, string> = { lowpass: "Low-pass", highpass: "High-pass", bandpass: "Band-pass" };
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
+/** An envelope time scale: 0 is "as Structure sets it", otherwise a multiple of it. */
+const formatScale = (v: number) => (Math.abs(v) < 0.005 ? "Auto" : `×${Math.pow(ENVELOPE_SCALE_RANGE, v).toFixed(2)}`);
 const formatPan = (v: number) => (Math.abs(v) < 0.005 ? "Centre" : `${Math.round(Math.abs(v) * 100)}% ${v < 0 ? "L" : "R"}`);
 const formatHz = (cutoff: number) => {
   const f = cutoffToFrequency(cutoff);
@@ -65,6 +68,7 @@ export function MixerPanel({ mix, melodyVoice, onChange, onMelodyVoiceChange }: 
               <span className="strip-name">{LABELS[layer]}</span>
               <span className="strip-summary">
                 {isMelody && melodyVoice.waveform !== "Auto" && <span className="strip-fx">{melodyVoice.waveform}</span>}
+                {isMelody && (melodyVoice.attack !== 0 || melodyVoice.release !== 0) && <span className="strip-fx">Envelope</span>}
                 {c.lfoRate !== "Off" && <span className="strip-fx">Sweep</span>}
                 {c.character !== "None" && <span className="strip-fx">{c.character}</span>}
                 {changed && <span className="strip-changed" title="Changed from default" />}
@@ -79,6 +83,28 @@ export function MixerPanel({ mix, melodyVoice, onChange, onMelodyVoiceChange }: 
                     value={melodyVoice.waveform}
                     options={WAVEFORMS.map((w) => ({ value: w as Waveform, label: w === "Auto" ? "Auto (set by Structure)" : w }))}
                     onChange={(waveform) => setVoice({ waveform })}
+                  />
+                  <Slider
+                    label="Attack"
+                    value={melodyVoice.attack}
+                    min={-1}
+                    max={1}
+                    step={0.01}
+                    format={formatScale}
+                    ends={["Snappier", "Softer"]}
+                    hint="How quickly each note fades in, relative to Structure"
+                    onChange={(attack) => setVoice({ attack })}
+                  />
+                  <Slider
+                    label="Release"
+                    value={melodyVoice.release}
+                    min={-1}
+                    max={1}
+                    step={0.01}
+                    format={formatScale}
+                    ends={["Shorter", "Longer"]}
+                    hint="How long each note rings after it ends (capped at 3 s)"
+                    onChange={(release) => setVoice({ release })}
                   />
                   <Slider
                     label="Filter envelope"

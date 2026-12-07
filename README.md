@@ -62,8 +62,12 @@ Each layer has a collapsible strip. A collapsed strip shows badges for its
 active waveform, sweep or effect, and a dot if it differs from the default.
 
 - **Synth** (Melody only): **Waveform** — Auto (sine or triangle, chosen by
-  Structure), Sawtooth, Square, Pulse or Supersaw — and a per-note **Filter
-  envelope** with a **Decay** from short pluck to slow swell.
+  Structure), Sawtooth, Square or Pulse; **Attack** and **Release**, the
+  volume envelope of each note; and a per-note **Filter envelope** with a
+  **Decay** from short pluck to slow swell. Attack and Release are relative to
+  Structure: the centre ("Auto") keeps the times Structure sets, and the ends
+  scale them to ¼× or 4× (so a note can fade in softer or snap in, and ring on
+  longer or stop short). Release is capped at 3 s.
 - **Filter**: low-, high- or band-pass, 12 or 24 dB/oct, **Cutoff**,
   **Resonance** (Smooth → Squelchy) and a **Sweep** synced to the tempo
   (4 bars down to ⅛ notes) with a **Depth** of up to ±3 octaves.
@@ -221,10 +225,18 @@ master volume → limiter → soft clipper → speakers
   Algorithmic reverbs were measured too: Freeverb cost no less than a 3.5 s
   convolution, and JCReverb was cheaper (about 0.06) but is a different kind of
   reverb that hasn't been listened to.
-- **Supersaw uses three saws, not five.** It was the most expensive melody
-  voice by far (about 0.24 of a CPU core on top of the rest). Three saws with a
-  4 dB trim measure at the same level and cost far less, but sound slightly
-  less thick.
+- **Supersaw was removed.** It was by far the most expensive melody voice
+  (a stack of detuned saws per note: about 0.24 of a CPU core on top of
+  everything else, even after being cut from five saws to three), on a
+  project where audio CPU on a phone is the limiting factor. Saved gardens and
+  links that used it load with Sawtooth, its nearest and much cheaper
+  neighbour.
+- **Attack and Release scale Structure's envelope times rather than replacing
+  them.** Consistent with "your mix sits on top of Structure": the centre
+  position is exactly the old behaviour (so older gardens sound the same), and
+  Structure still moves the piece from washy to tight. The release cap exists
+  because a longer release keeps each note's voice running, and every voice
+  costs CPU (about 0.02 of a core each; the melody can hold up to 12).
 - **The fractal redraws once per frame, and hovering is free.** Pan, zoom and
   Detail changes are coalesced into one shader pass per frame, and pointer
   move listeners exist only while a button is held. The layer lights only
@@ -271,7 +283,8 @@ master volume → limiter → soft clipper → speakers
 7. **Documentation** — this README and a `CLAUDE.md` policy to keep it current.
 8. **Limitations pass** — WAV is now captured uncompressed, fixing clipping in
    exports of extreme mixes; saved gardens can be exported and imported as a
-   file. Looked into the Supersaw warning and kept it (see design decisions).
+   file. Looked into the Supersaw warning and kept it (it went away when Supersaw
+   was removed in 12).
 9. **Layer volume faders** — each layer button gained a volume fader whose
    bottom position is truly silent. Previously the lowest volume was only
    24 dB down, so layers could still be heard with their volume at minimum.
@@ -296,6 +309,13 @@ master volume → limiter → soft clipper → speakers
     40% (50% with Supersaw) with the overall level unchanged. Offline timings
     overstate the reverb (live playback moves its long tail to a background
     thread) but compare fairly between variants.
+12. **Volume envelope controls; Supersaw removed** — the melody gained Attack
+    and Release sliders (relative to Structure, release capped at 3 s), checked
+    by playing one note through the real garden and measuring the fade-in and
+    how long it rings (about 0.35 s, 0.95 s and 1.2 s for release at the
+    minimum, centre and maximum in Free-form). Supersaw was removed for its CPU
+    cost; old gardens that used it load as Sawtooth, and the one-off Tone.js
+    warning it caused is gone with it.
 
 ## Known limitations
 
@@ -320,10 +340,6 @@ master volume → limiter → soft clipper → speakers
 - **Zoom has a floor** of about 0.00001 in *a* and *b*, where the GPU's 32-bit
   floats run out of precision.
 - **WebGL2 is required** for the fractal.
-- Tone.js logs one harmless timing warning the first time Supersaw plays, as
-  it builds a voice inside the sequencer callback. Removing it would mean
-  patching Tone or filtering its logger, which would also hide genuine timing
-  mistakes, so it stays.
 
 ## Development
 

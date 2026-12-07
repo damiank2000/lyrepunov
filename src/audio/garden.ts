@@ -1,7 +1,7 @@
 import * as Tone from "tone";
 import { attractorCycle, lyapunov, Orbit, type Point, type Sequence } from "../engine/lyapunov";
 import { Channel } from "./channel";
-import { LAYERS, type Layer, type MelodyVoice, type Mix, type Waveform } from "./mix";
+import { LAYERS, melodyEnvelope, type Layer, type MelodyVoice, type Mix, type Waveform } from "./mix";
 import { degreeToMidi, SCALES, type ScaleName } from "./scales";
 
 export { LAYERS, type Layer };
@@ -75,9 +75,8 @@ const WAVE_OSCILLATOR = {
   Sawtooth: { type: "sawtooth" },
   Square: { type: "square" },
   Pulse: { type: "pulse", width: 0.2 },
-  Supersaw: { type: "fatsawtooth", count: 3, spread: 35 },
 } as const;
-const WAVE_TRIM_DB: Record<Waveform, number> = { Auto: 0, Sawtooth: -1, Square: -5.5, Pulse: -3.5, Supersaw: 4 };
+const WAVE_TRIM_DB: Record<Waveform, number> = { Auto: 0, Sawtooth: -1, Square: -5.5, Pulse: -3.5 };
 
 export class ChaoticGarden {
   /** performance.now() of each layer's latest note, for the UI activity lights. */
@@ -298,7 +297,7 @@ export class ChaoticGarden {
     const { waveform, envAmount: a, envDecay } = voice;
     this.melody.set({
       oscillator: waveform === "Auto" ? { type: s < 0.4 ? "sine" : "triangle" } : WAVE_OSCILLATOR[waveform],
-      envelope: { attack: lerp(0.25, 0.01, s), release: lerp(2.5, 0.35, s) },
+      envelope: melodyEnvelope(s, voice),
       // Envelope amount lowers the resting cutoff and widens the sweep each note makes
       filter: { Q: 0.7 + a * 5 },
       filterEnvelope: {

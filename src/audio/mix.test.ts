@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  ATTACK_LIMITS,
   cutoffToFrequency,
   DEFAULT_MELODY_VOICE,
   DEFAULT_MIX,
   lfoFrequency,
+  melodyEnvelope,
+  RELEASE_LIMITS,
   resonanceToQ,
   sanitizeMelodyVoice,
   sanitizeMix,
@@ -62,12 +65,52 @@ describe("sanitizeMix", () => {
 describe("sanitizeMelodyVoice", () => {
   it("defaults, keeps valid values and rejects unknown waveforms", () => {
     expect(sanitizeMelodyVoice(undefined)).toEqual(DEFAULT_MELODY_VOICE);
-    expect(sanitizeMelodyVoice({ waveform: "Supersaw", envAmount: 0.6, envDecay: 3 })).toEqual({
-      waveform: "Supersaw",
+    expect(sanitizeMelodyVoice({ waveform: "Pulse", envAmount: 0.6, envDecay: 3, attack: 0.5, release: -0.25 })).toEqual({
+      waveform: "Pulse",
       envAmount: 0.6,
       envDecay: 1,
+      attack: 0.5,
+      release: -0.25,
     });
     expect(sanitizeMelodyVoice({ waveform: "Kazoo" }).waveform).toBe("Auto");
+  });
+
+  it("loads gardens saved before the volume envelope existed with Structure's own times", () => {
+    const old = sanitizeMelodyVoice({ waveform: "Square", envAmount: 0.2, envDecay: 0.5 });
+    expect(old.attack).toBe(0);
+    expect(old.release).toBe(0);
+  });
+
+  it("clamps out-of-range envelope settings", () => {
+    const v = sanitizeMelodyVoice({ attack: 9, release: -9 });
+    expect(v.attack).toBe(1);
+    expect(v.release).toBe(-1);
+  });
+
+  it("loads gardens that used the removed Supersaw waveform as Sawtooth", () => {
+    expect(sanitizeMelodyVoice({ waveform: "Supersaw", envAmount: 0.4 })).toMatchObject({ waveform: "Sawtooth", envAmount: 0.4 });
+  });
+});
+
+describe("melodyEnvelope", () => {
+  const none = { attack: 0, release: 0 };
+
+  it("follows Structure when the sliders are centred", () => {
+    expect(melodyEnvelope(0, none)).toEqual({ attack: 0.25, release: 2.5 });
+    expect(melodyEnvelope(1, none).attack).toBeCloseTo(0.01);
+    expect(melodyEnvelope(1, none).release).toBeCloseTo(0.35);
+  });
+
+  it("scales the times by a quarter to four times", () => {
+    const base = melodyEnvelope(1, none);
+    expect(melodyEnvelope(1, { attack: 1, release: 1 }).attack).toBeCloseTo(base.attack * 4);
+    expect(melodyEnvelope(1, { attack: -1, release: -1 }).release).toBeCloseTo(base.release / 4);
+  });
+
+  it("never lets a long release pile up voices or a zero attack click", () => {
+    expect(melodyEnvelope(0, { attack: 0, release: 1 }).release).toBe(RELEASE_LIMITS[1]);
+    expect(melodyEnvelope(0, { attack: 1, release: 0 }).attack).toBeCloseTo(1); // 0.25 s × 4, inside the 1.5 s guard
+    expect(melodyEnvelope(1, { attack: -1, release: -1 }).attack).toBeGreaterThanOrEqual(ATTACK_LIMITS[0]);
   });
 });
 

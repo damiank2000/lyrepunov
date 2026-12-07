@@ -1,0 +1,45 @@
+import { Channel } from "../channel";
+import type { Point, Sequence } from "../../engine/lyapunov";
+import type { ChannelMix, InstrumentConfig, Layer } from "../mix";
+import type { ApplyContext, Bus, Host, Instrument, TickContext } from "./types";
+
+/** What every instrument shares: a mixer strip, and applying its mix only when something changed. */
+export abstract class InstrumentBase implements Instrument {
+  abstract readonly type: Layer;
+  readonly channel: Channel;
+  muted = false;
+  private appliedMix: ChannelMix | undefined;
+  private appliedMuted: boolean | undefined;
+
+  constructor(
+    public config: InstrumentConfig,
+    bus: Bus,
+    protected readonly host: Host,
+  ) {
+    this.channel = new Channel(bus.master, bus.reverb, bus.delay);
+  }
+
+  get id() {
+    return this.config.id;
+  }
+
+  /** The level Structure sets for this instrument. The user's mix applies on top. */
+  protected abstract baseDb(structure: number): number;
+  /** Applies whatever is specific to the type. */
+  protected abstract applyVoice(a: ApplyContext): void;
+  abstract start(): void;
+  abstract stop(): void;
+  abstract tick(t: TickContext): void;
+  setListener(_p: Point, _seq: Sequence) {}
+
+  apply(a: ApplyContext) {
+    const { mix } = this.config;
+    // The strip depends on its own mix and mute, the base level (Structure) and the tempo (sweep)
+    if (mix !== this.appliedMix || this.muted !== this.appliedMuted || a.structureChanged || a.tempoChanged) {
+      this.channel.apply(mix, this.baseDb(a.structure), this.muted, a.tempo);
+    }
+    this.appliedMix = mix;
+    this.appliedMuted = this.muted;
+    this.applyVoice(a);
+  }
+}

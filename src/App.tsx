@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChaoticGarden, type GardenSettings, type Layer } from "./audio/garden";
+import { ChaoticGarden, type GardenSettings } from "./audio/garden";
 import { NOTE_NAMES, SCALES, type ScaleName } from "./audio/scales";
 import { stepWalker, type Walker } from "./engine/listener";
 import { DEFAULT_VIEW, parseSequence, type Point, type Sequence, type View } from "./engine/lyapunov";
@@ -31,9 +31,8 @@ const INITIAL_SETTINGS: GardenSettings = {
   scale: INITIAL.scale,
   root: INITIAL.root,
   volume: -8,
-  muted: { bass: false, melody: false, percussion: false, texture: false },
-  mix: INITIAL.mix,
-  melodyVoice: INITIAL.melodyVoice,
+  muted: {},
+  instruments: INITIAL.instruments,
 };
 
 const schemeIndexOf = (name: string) => Math.max(0, COLOR_SCHEMES.findIndex((s) => s.name === name));
@@ -168,7 +167,7 @@ export function App() {
   }, []);
 
   const getSnapshot = (): Snapshot => ({
-    v: 1,
+    v: 2,
     sequence: sequence.map((s) => "AB"[s]).join(""), // the last valid sequence, not a half-typed one
     view,
     iterations,
@@ -181,8 +180,7 @@ export function App() {
     root: settings.root,
     evolve,
     evolveSpeed,
-    mix: settings.mix,
-    melodyVoice: settings.melodyVoice,
+    instruments: settings.instruments,
   });
 
   const getThumbnail = (s: Snapshot) =>
@@ -197,13 +195,12 @@ export function App() {
     setIterations(s.iterations);
     setSchemeIndex(schemeIndexOf(s.scheme));
     moveListener(s.listener);
-    setSettings((cur) => ({ ...cur, chaos: s.chaos, structure: s.structure, tempo: s.tempo, scale: s.scale, root: s.root, mix: s.mix, melodyVoice: s.melodyVoice }));
+    setSettings((cur) => ({ ...cur, chaos: s.chaos, structure: s.structure, tempo: s.tempo, scale: s.scale, root: s.root, instruments: s.instruments }));
     setEvolve(s.evolve);
     setEvolveSpeed(s.evolveSpeed);
   };
 
-  const toggleLayer = (layer: Layer) =>
-    setSettings((s) => ({ ...s, muted: { ...s.muted, [layer]: !s.muted[layer] } }));
+  const toggleMute = (id: string) => setSettings((s) => ({ ...s, muted: { ...s.muted, [id]: !s.muted[id] } }));
 
   const sequenceValid = parseSequence(seqText) !== null;
   const region = readout.lambda < -0.05 ? "Stable" : readout.lambda > 0.05 ? "Chaotic" : "Edge of chaos";
@@ -244,9 +241,11 @@ export function App() {
         <LayerControls
           garden={garden}
           muted={settings.muted}
-          mix={settings.mix}
-          onToggle={toggleLayer}
-          onVolume={(layer, volume) => updateSettings({ mix: { ...settings.mix, [layer]: { ...settings.mix[layer], volume } } })}
+          instruments={settings.instruments}
+          onToggle={toggleMute}
+          onVolume={(id, volume) =>
+            updateSettings({ instruments: settings.instruments.map((i) => (i.id === id ? { ...i, mix: { ...i.mix, volume } } : i)) })
+          }
         />
 
         <RecorderPanel garden={garden} playing={playing} ensurePlaying={ensurePlaying} />
@@ -307,11 +306,9 @@ export function App() {
 
         <Section title="Mixer">
           <MixerPanel
-            mix={settings.mix}
-            melodyVoice={settings.melodyVoice}
+            instruments={settings.instruments}
             structure={settings.structure}
-            onChange={(mix) => updateSettings({ mix })}
-            onMelodyVoiceChange={(melodyVoice) => updateSettings({ melodyVoice })}
+            onChange={(instruments) => updateSettings({ instruments })}
           />
         </Section>
 

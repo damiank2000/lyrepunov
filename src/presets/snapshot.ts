@@ -1,14 +1,17 @@
-import { DEFAULT_MELODY_VOICE, DEFAULT_MIX, sanitizeMelodyVoice, sanitizeMix, type MelodyVoice, type Mix } from "../audio/mix";
+import { DEFAULT_INSTRUMENTS, instrumentsFromLegacy, sanitizeInstruments, type InstrumentConfig } from "../audio/mix";
 import { SCALES, type ScaleName } from "../audio/scales";
 import { DEFAULT_VIEW, parseSequence, type Point, type View } from "../engine/lyapunov";
 
 /**
  * Everything that defines a garden: the fractal, where the listener stands and
- * the musical settings, including the mixer. Master volume and layer mutes are
- * listening preferences and are deliberately left out.
+ * the musical settings, including the instruments and their mixer settings. Master
+ * volume and mutes are listening preferences and are deliberately left out.
+ *
+ * Version 1 had four fixed layers (`mix`, `melodyVoice`); version 2 has a list of
+ * instruments. Both load; the first is converted.
  */
 export interface Snapshot {
-  v: 1;
+  v: 2;
   sequence: string;
   view: View;
   iterations: number;
@@ -21,12 +24,11 @@ export interface Snapshot {
   root: number;
   evolve: boolean;
   evolveSpeed: number;
-  mix: Mix;
-  melodyVoice: MelodyVoice;
+  instruments: InstrumentConfig[];
 }
 
 export const DEFAULT_SNAPSHOT: Snapshot = {
-  v: 1,
+  v: 2,
   sequence: "AB",
   view: DEFAULT_VIEW,
   iterations: 300,
@@ -39,8 +41,7 @@ export const DEFAULT_SNAPSHOT: Snapshot = {
   root: 9, // A
   evolve: true,
   evolveSpeed: 0.4,
-  mix: DEFAULT_MIX,
-  melodyVoice: DEFAULT_MELODY_VOICE,
+  instruments: DEFAULT_INSTRUMENTS,
 };
 
 type Obj = Record<string, unknown>;
@@ -55,7 +56,7 @@ const num = (o: Obj, key: string, min: number, max: number, fallback: number) =>
  * fields fall back to defaults; returns null only if it isn't a snapshot at all.
  */
 export function sanitizeSnapshot(data: unknown): Snapshot | null {
-  if (typeof data !== "object" || data === null || (data as Obj).v !== 1) return null;
+  if (typeof data !== "object" || data === null || ((data as Obj).v !== 1 && (data as Obj).v !== 2)) return null;
   const o = data as Obj;
   const d = DEFAULT_SNAPSHOT;
 
@@ -83,7 +84,7 @@ export function sanitizeSnapshot(data: unknown): Snapshot | null {
   }
 
   return {
-    v: 1,
+    v: 2,
     sequence,
     view,
     iterations: Math.round(num(o, "iterations", 50, 1500, d.iterations)),
@@ -96,9 +97,8 @@ export function sanitizeSnapshot(data: unknown): Snapshot | null {
     root: Math.round(num(o, "root", 0, 11, d.root)),
     evolve: typeof o.evolve === "boolean" ? o.evolve : d.evolve,
     evolveSpeed: num(o, "evolveSpeed", 0, 1, d.evolveSpeed),
-    // Both absent in gardens saved before these features existed
-    mix: sanitizeMix(o.mix),
-    melodyVoice: sanitizeMelodyVoice(o.melodyVoice),
+    // Version 1 (or older still, with no mixer at all) has a mix and a melody voice instead
+    instruments: o.v === 2 ? sanitizeInstruments(o.instruments) : instrumentsFromLegacy(o.mix, o.melodyVoice),
   };
 }
 

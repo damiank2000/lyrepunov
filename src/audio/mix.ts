@@ -2,6 +2,8 @@
 
 export type Layer = "bass" | "melody" | "percussion" | "texture";
 export const LAYERS: Layer[] = ["bass", "melody", "percussion", "texture"];
+/** What each type is called by default. */
+export const LAYER_LABELS: Record<Layer, string> = { bass: "Bass", melody: "Melody", percussion: "Percussion", texture: "Texture" };
 
 export const CHARACTERS = ["None", "Chorus", "Phaser", "Distortion", "Bitcrusher", "Auto-filter"] as const;
 export type Character = (typeof CHARACTERS)[number];
@@ -136,29 +138,31 @@ const oneOf = <T>(list: readonly T[], v: unknown, fallback: T): T => (list.inclu
 
 const obj = (v: unknown) => (typeof v === "object" && v !== null ? v : {}) as Record<string, unknown>;
 
-/** Validates untrusted mix data; anything missing or invalid falls back to the default. */
+/** Validates one untrusted channel's mix; anything missing or invalid falls back to `d`. */
+export function sanitizeChannelMix(data: unknown, d: ChannelMix): ChannelMix {
+  const c = obj(data);
+  return {
+    volume: num(c.volume, VOLUME_RANGE[0], VOLUME_RANGE[1], d.volume),
+    pan: num(c.pan, -1, 1, d.pan),
+    reverb: num(c.reverb, 0, 1, d.reverb),
+    delay: num(c.delay, 0, 1, d.delay),
+    filterType: oneOf(FILTER_TYPES, c.filterType, d.filterType),
+    // Mixes saved before the full filter had a low-pass "tone" in the same 0..1 form
+    cutoff: num(c.cutoff ?? c.tone, 0, 1, d.cutoff),
+    resonance: num(c.resonance, 0, 1, d.resonance),
+    slope: oneOf(SLOPES, c.slope, d.slope),
+    lfoRate: typeof c.lfoRate === "string" && c.lfoRate in LFO_RATES ? (c.lfoRate as LfoRate) : d.lfoRate,
+    lfoDepth: num(c.lfoDepth, 0, 1, d.lfoDepth),
+    character: oneOf(CHARACTERS, c.character, d.character),
+    amount: num(c.amount, 0, 1, d.amount),
+  };
+}
+
+/** The four-channel mix saved before instruments were a list. Only used to migrate old gardens. */
 export function sanitizeMix(data: unknown): Mix {
   const o = obj(data);
   const mix = {} as Mix;
-  for (const layer of LAYERS) {
-    const d = DEFAULT_MIX[layer];
-    const c = obj(o[layer]);
-    mix[layer] = {
-      volume: num(c.volume, VOLUME_RANGE[0], VOLUME_RANGE[1], d.volume),
-      pan: num(c.pan, -1, 1, d.pan),
-      reverb: num(c.reverb, 0, 1, d.reverb),
-      delay: num(c.delay, 0, 1, d.delay),
-      filterType: oneOf(FILTER_TYPES, c.filterType, d.filterType),
-      // Mixes saved before the full filter had a low-pass "tone" in the same 0..1 form
-      cutoff: num(c.cutoff ?? c.tone, 0, 1, d.cutoff),
-      resonance: num(c.resonance, 0, 1, d.resonance),
-      slope: oneOf(SLOPES, c.slope, d.slope),
-      lfoRate: typeof c.lfoRate === "string" && c.lfoRate in LFO_RATES ? (c.lfoRate as LfoRate) : d.lfoRate,
-      lfoDepth: num(c.lfoDepth, 0, 1, d.lfoDepth),
-      character: oneOf(CHARACTERS, c.character, d.character),
-      amount: num(c.amount, 0, 1, d.amount),
-    };
-  }
+  for (const layer of LAYERS) mix[layer] = sanitizeChannelMix(o[layer], DEFAULT_MIX[layer]);
   return mix;
 }
 
@@ -176,4 +180,68 @@ export function sanitizeMelodyVoice(data: unknown): MelodyVoice {
     sustain: num(o.sustain, 0, 1, d.sustain),
     release: num(o.release, -1, 1, d.release),
   };
+}
+
+/**
+ * One instrument in the garden: its type decides how it plays, the rest is its own settings.
+ * Ids are stable for the life of the instrument (they key mutes and the audio graph); names are
+ * only for display, so two instruments may share one.
+ */
+export interface InstrumentConfig {
+  id: string;
+  type: Layer;
+  name: string;
+  mix: ChannelMix;
+  /** Melody instruments only. */
+  voice?: MelodyVoice;
+}
+
+export const MAX_NAME_LENGTH = 24;
+
+/** A new instrument of `type` with default settings. */
+export function newInstrument(type: Layer, id: string, name = LAYER_LABELS[type]): InstrumentConfig {
+  return { id, type, name, mix: DEFAULT_MIX[type], ...(type === "melody" ? { voice: DEFAULT_MELODY_VOICE } : {}) };
+}
+
+/** The garden every new session starts with: one of each type. Their ids are the old layer names. */
+export const DEFAULT_INSTRUMENTS: InstrumentConfig[] = LAYERS.map((type) => newInstrument(type, type));
+
+/** Gardens saved before instruments were a list had one mix per layer and one melody voice. */
+export function instrumentsFromLegacy(mix: unknown, melodyVoice: unknown): InstrumentConfig[] {
+  const m = sanitizeMix(mix);
+  return LAYERS.map((type) => ({
+    ...newInstrument(type, type),
+    mix: m[type],
+    ...(type === "melody" ? { voice: sanitizeMelodyVoice(melodyVoice) } : {}),
+  }));
+}
+
+/** Upper bound on instruments accepted from saved data; the app's own limit may be lower. */
+const MAX_LOADED_INSTRUMENTS = 16;
+
+/**
+ * Validates an untrusted instrument list. Entries that aren't instruments are dropped, repeated or
+ * missing ids are replaced, and an empty result falls back to the default garden.
+ */
+export function sanitizeInstruments(data: unknown): InstrumentConfig[] {
+  if (!Array.isArray(data)) return DEFAULT_INSTRUMENTS;
+  const out: InstrumentConfig[] = [];
+  const used = new Set<string>();
+  for (const item of data.slice(0, MAX_LOADED_INSTRUMENTS)) {
+    const o = obj(item);
+    if (!LAYERS.includes(o.type as Layer)) continue;
+    const type = o.type as Layer;
+    let id = typeof o.id === "string" && o.id.length > 0 && o.id.length <= 40 ? o.id : type;
+    for (let n = 2; used.has(id); n++) id = `${type}-${n}`;
+    used.add(id);
+    const name = typeof o.name === "string" ? o.name.trim().slice(0, MAX_NAME_LENGTH) : "";
+    out.push({
+      id,
+      type,
+      name: name || LAYER_LABELS[type],
+      mix: sanitizeChannelMix(o.mix, DEFAULT_MIX[type]),
+      ...(type === "melody" ? { voice: sanitizeMelodyVoice(o.voice) } : {}),
+    });
+  }
+  return out.length ? out : DEFAULT_INSTRUMENTS;
 }

@@ -10,10 +10,9 @@ const custom = {
   chaos: 0.85,
   scale: "Dorian" as const,
   evolve: false,
-  mix: {
-    ...DEFAULT_SNAPSHOT.mix,
-    percussion: { ...DEFAULT_SNAPSHOT.mix.percussion, pan: -0.4, character: "Bitcrusher" as const, amount: 0.8 },
-  },
+  instruments: DEFAULT_SNAPSHOT.instruments.map((i) =>
+    i.type === "percussion" ? { ...i, name: "Drums", mix: { ...i.mix, pan: -0.4, character: "Bitcrusher" as const, amount: 0.8 } } : i,
+  ),
 };
 
 describe("snapshot encoding", () => {
@@ -65,6 +64,80 @@ describe("sanitizeSnapshot", () => {
     expect(s.scale).toBe(DEFAULT_SNAPSHOT.scale);
     expect(s.root).toBe(0);
     expect(s.iterations).toBe(50);
+  });
+});
+
+describe("gardens saved before instruments were a list (version 1)", () => {
+  const v1 = {
+    v: 1,
+    sequence: "AB",
+    mix: { percussion: { pan: -0.4, character: "Bitcrusher", amount: 0.8 }, texture: { tone: 0.3 } },
+    melodyVoice: { waveform: "Supersaw", octave: 1 },
+  };
+
+  it("become the four original instruments, keeping their settings", () => {
+    const s = sanitizeSnapshot(v1)!;
+    expect(s.v).toBe(2);
+    expect(s.instruments.map((i) => [i.id, i.type, i.name])).toEqual([
+      ["bass", "bass", "Bass"],
+      ["melody", "melody", "Melody"],
+      ["percussion", "percussion", "Percussion"],
+      ["texture", "texture", "Texture"],
+    ]);
+    const get = (id: string) => s.instruments.find((i) => i.id === id)!;
+    expect(get("percussion").mix).toMatchObject({ pan: -0.4, character: "Bitcrusher", amount: 0.8 });
+    expect(get("texture").mix.cutoff).toBeCloseTo(0.3); // the older "tone" setting still carries over
+    expect(get("melody").voice).toMatchObject({ waveform: "Sawtooth", octave: 1 });
+    expect(get("bass").voice).toBeUndefined();
+  });
+
+  it("load from a version 1 share link", () => {
+    const text = btoa(JSON.stringify(v1)).split("+").join("-").split("/").join("_").split("=").join("");
+    expect(decodeSnapshot(text)?.instruments).toHaveLength(4);
+  });
+
+  it("with no mixer at all get the default instruments", () => {
+    expect(sanitizeSnapshot({ v: 1 })!.instruments).toEqual(DEFAULT_SNAPSHOT.instruments);
+  });
+
+  it("migrate to the same thing whether saved once or round-tripped again", () => {
+    const once = sanitizeSnapshot(v1)!;
+    expect(sanitizeSnapshot(JSON.parse(JSON.stringify(once)))).toEqual(once);
+  });
+});
+
+describe("instrument lists (version 2)", () => {
+  const load = (instruments: unknown) => sanitizeSnapshot({ v: 2, instruments })!.instruments;
+
+  it("fall back to the default garden when missing, empty or junk", () => {
+    expect(load(undefined)).toEqual(DEFAULT_SNAPSHOT.instruments);
+    expect(load([])).toEqual(DEFAULT_SNAPSHOT.instruments);
+    expect(load([{ type: "kazoo" }, 7, null])).toEqual(DEFAULT_SNAPSHOT.instruments);
+  });
+
+  it("keep several instruments of one type, with their own names and settings", () => {
+    const list = load([
+      { id: "a", type: "melody", name: "Lead", voice: { octave: 1 } },
+      { id: "b", type: "melody", name: "Pad", voice: { octave: -1, waveform: "Square" } },
+    ]);
+    expect(list.map((i) => [i.id, i.name])).toEqual([["a", "Lead"], ["b", "Pad"]]);
+    expect(list.map((i) => i.voice?.octave)).toEqual([1, -1]);
+  });
+
+  it("repair missing or repeated ids and names, and over-long names", () => {
+    const list = load([{ type: "bass" }, { id: "bass", type: "bass", name: "  " }, { id: "x", type: "texture", name: "z".repeat(100) }]);
+    expect(new Set(list.map((i) => i.id)).size).toBe(3);
+    expect(list.map((i) => i.name.length)).toEqual([4, 4, 24]);
+  });
+
+  it("give only melodies a voice, whatever the data says", () => {
+    const list = load([{ id: "b", type: "bass", voice: { octave: 2 } }, { id: "m", type: "melody" }]);
+    expect(list[0].voice).toBeUndefined();
+    expect(list[1].voice).toBeDefined();
+  });
+
+  it("do not accept an absurd number of instruments", () => {
+    expect(load(Array.from({ length: 500 }, (_, i) => ({ id: String(i), type: "bass" })))).toHaveLength(16);
   });
 });
 

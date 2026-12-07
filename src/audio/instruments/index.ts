@@ -1,0 +1,22 @@
+import type { InstrumentConfig } from "../mix";
+import { BassInstrument } from "./bass";
+import { MelodyInstrument } from "./melody";
+import { PercussionInstrument } from "./percussion";
+import { TextureInstrument } from "./texture";
+import type { Bus, Host, Instrument } from "./types";
+
+export type { Bus, Host, Instrument, Part, TickContext, ApplyContext } from "./types";
+
+/** Builds the instrument a config describes. */
+export function createInstrument(config: InstrumentConfig, bus: Bus, host: Host): Instrument {
+  switch (config.type) {
+    case "bass":
+      return new BassInstrument(config, bus, host);
+    case "melody":
+      return new MelodyInstrument(config, bus, host);
+    case "percussion":
+      return new PercussionInstrument(config, bus, host);
+    case "texture":
+      return new TextureInstrument(config, bus, host);
+  }
+}

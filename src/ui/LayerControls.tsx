@@ -1,38 +1,40 @@
 import { useEffect, useRef } from "react";
-import { LAYERS, type ChaoticGarden, type Layer } from "../audio/garden";
-import { VOLUME_OFF, VOLUME_RANGE, type Mix } from "../audio/mix";
+import type { ChaoticGarden } from "../audio/garden";
+import { VOLUME_OFF, VOLUME_RANGE, type InstrumentConfig } from "../audio/mix";
 
-const LABELS: Record<Layer, string> = { bass: "Bass", melody: "Melody", percussion: "Percussion", texture: "Texture" };
 const GLOW_MS = 180;
 
 const formatVolume = (v: number) => (v <= VOLUME_OFF ? "Off" : `${v > 0 ? "+" : ""}${v} dB`);
 
 interface Props {
   garden: ChaoticGarden;
-  muted: Record<Layer, boolean>;
-  mix: Mix;
-  onToggle: (layer: Layer) => void;
-  onVolume: (layer: Layer, volume: number) => void;
+  muted: Record<string, boolean>;
+  instruments: InstrumentConfig[];
+  onToggle: (id: string) => void;
+  onVolume: (id: string, volume: number) => void;
 }
 
 /**
- * One row per layer: a button that flashes when the layer plays and mutes it
- * when clicked, and the layer's volume fader (all the way down is silent).
+ * One row per instrument: a button that flashes when it plays and mutes it
+ * when clicked, and its volume fader (all the way down is silent).
  */
-export function LayerControls({ garden, muted, mix, onToggle, onVolume }: Props) {
-  const refs = useRef<Partial<Record<Layer, HTMLButtonElement | null>>>({});
+export function LayerControls({ garden, muted, instruments, onToggle, onVolume }: Props) {
+  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  // The animation loop outlives renders, so it reads the current list from here
+  const ids = useRef<string[]>([]);
+  ids.current = instruments.map((i) => i.id);
 
   useEffect(() => {
     let frame = 0;
     // Only touch the DOM when a light's brightness actually changes: most frames, none do
-    const shown: Partial<Record<Layer, string>> = {};
+    const shown: Record<string, string> = {};
     const draw = () => {
       const now = performance.now();
-      for (const layer of LAYERS) {
-        const glow = Math.max(0, 1 - (now - garden.activity[layer]) / GLOW_MS).toFixed(2);
-        if (glow !== shown[layer]) {
-          shown[layer] = glow;
-          refs.current[layer]?.style.setProperty("--glow", glow);
+      for (const id of ids.current) {
+        const glow = Math.max(0, 1 - (now - (garden.activity[id] ?? 0)) / GLOW_MS).toFixed(2);
+        if (glow !== shown[id]) {
+          shown[id] = glow;
+          refs.current[id]?.style.setProperty("--glow", glow);
         }
       }
       frame = requestAnimationFrame(draw);
@@ -43,20 +45,20 @@ export function LayerControls({ garden, muted, mix, onToggle, onVolume }: Props)
 
   return (
     <div className="layers">
-      {LAYERS.map((layer) => {
-        const volume = mix[layer].volume;
-        const silent = muted[layer] || volume <= VOLUME_OFF;
+      {instruments.map(({ id, type, name, mix }) => {
+        const volume = mix.volume;
+        const silent = muted[id] || volume <= VOLUME_OFF;
         return (
-          <div key={layer} className={`layer-row layer-${layer}${silent ? " silent" : ""}`}>
+          <div key={id} className={`layer-row layer-${type}${silent ? " silent" : ""}`}>
             <button
-              ref={(el) => (refs.current[layer] = el)}
-              className={`layer${muted[layer] ? " muted" : ""}`}
-              aria-pressed={!muted[layer]}
-              title={muted[layer] ? `Unmute ${LABELS[layer]}` : `Mute ${LABELS[layer]}`}
-              onClick={() => onToggle(layer)}
+              ref={(el) => (refs.current[id] = el)}
+              className={`layer${muted[id] ? " muted" : ""}`}
+              aria-pressed={!muted[id]}
+              title={muted[id] ? `Unmute ${name}` : `Mute ${name}`}
+              onClick={() => onToggle(id)}
             >
               <span className="led" />
-              {LABELS[layer]}
+              {name}
             </button>
             <input
               type="range"
@@ -64,9 +66,9 @@ export function LayerControls({ garden, muted, mix, onToggle, onVolume }: Props)
               max={VOLUME_RANGE[1]}
               step={1}
               value={volume}
-              aria-label={`${LABELS[layer]} volume`}
-              onChange={(e) => onVolume(layer, Number(e.target.value))}
-              onDoubleClick={() => onVolume(layer, 0)}
+              aria-label={`${name} volume`}
+              onChange={(e) => onVolume(id, Number(e.target.value))}
+              onDoubleClick={() => onVolume(id, 0)}
               title="Double-click to reset to 0 dB"
             />
             <output>{formatVolume(volume)}</output>

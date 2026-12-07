@@ -100,7 +100,7 @@ download the ones you want to keep.
 ### Saved gardens and share links
 
 **Save** stores the current garden — fractal, view, colour scheme, listener
-position, musical settings, mixer and melody voice — in this browser, with a
+position, musical settings, and every instrument's mixer and voice settings — in this browser, with a
 thumbnail. Click one to load it. **🔗** or **Copy link to this garden** copies a
 link that opens the app with exactly that setup on any device. Master volume
 and layer mutes are left out: they're listening preferences, not part of the
@@ -132,7 +132,7 @@ running orbits (one for rhythm, one for melody), the exponent λ, and, in stable
 regions, the **attractor cycle** — the repeating set of values the orbit
 settles into.
 
-| Layer | Source |
+| Instrument type | Source |
 | --- | --- |
 | **Bass** | Loops the attractor cycle, mapped to scale degrees, so stable regions produce repeating bass lines on their own. In chaotic regions there is no cycle, so it holds the root |
 | **Melody** | Each note comes from the melody orbit's value. Structure limits leaps and pulls notes toward chord tones above the bass; Chaos widens leaps a little |
@@ -277,6 +277,15 @@ master volume → limiter → soft clipper → speakers
   can't break the app, and gardens saved before a feature existed still load.
 - **Share links live in the URL hash** and are removed from the address bar
   after loading, so the address doesn't go stale as you change things.
+- **Instruments are objects with a shared interface.** Each type is a class
+  that owns its synths and mixer strip and decides what to play on each
+  sixteenth step; the garden keeps only what is shared (the clock, the rhythm
+  orbit, the reverb and delay, the master output, and the bass's current chord
+  for the melodies to follow). Settings are handed to an instrument as soon as
+  they change, but applied to the audio graph in batches, as before. Ids, not
+  names, identify an instrument, so renaming is free and two can share a name.
+  The old four got their old layer names as ids, which is how mutes and
+  version 1 gardens map across.
 - **The maths, MIDI writer, WAV encoder, snapshot format and mix settings are
   plain TypeScript with no audio dependencies**, so they're unit-tested
   directly.
@@ -345,6 +354,18 @@ master volume → limiter → soft clipper → speakers
 14. **Melody octave** — a −2 to +2 octave setting for the melody. Checked
     through the real garden by capturing every note: the same 28-note tune at
     each setting, exactly 12 semitones apart, none above the ceiling.
+15. **Instruments as a list (groundwork)** — the engine was one block of code
+    with one of each of four layers built in. It is now a list of instruments,
+    each an instance of one of the four types with its own id, name, mixer
+    settings (and, for a melody, its own voice), so that several of a type can
+    exist. This step adds no feature: the garden still has one of each, and
+    the aim was that nothing changes. That was checked by rendering thirteen
+    seeded garden set-ups offline with the old engine and the new one: every
+    note (instrument, pitch, time, length, velocity) is identical and the audio
+    levels agree to within one part in a hundred million. Saved gardens and
+    share links moved to format version 2 (a list of instruments); version 1
+    ones, with four fixed mixers and one melody voice, still load and are
+    converted, and a version 1 link was checked in the real app.
 
 ## Known limitations
 
@@ -381,8 +402,8 @@ npm run preview # serve the production build
 ```
 
 Tests cover the Lyapunov maths and listener, the melody pitch mapping, the WAV writer, the MIDI writer
-(read back by a small parser), mix and snapshot validation, storage, and
-export/import.
+(read back by a small parser), mix, instrument-list and snapshot validation (including loading
+version 1 gardens), storage, and export/import.
 Behaviour that needs a real browser and audio — rendering, recording, effects,
 routing — has been checked by driving headless Firefox and measuring the
 recorded audio.
@@ -400,9 +421,11 @@ src/
     colorSchemes.ts    Colour schemes
     thumbnail.ts       Thumbnails for saved gardens
   audio/
-    garden.ts          The Chaotic Garden engine: instruments, sequencing, routing
+    garden.ts          The Chaotic Garden engine: clock, shared effects, master, runs the instruments
+    instruments/       One class per instrument type (bass, melody, percussion, texture), a shared
+                       base that owns the mixer strip, and the interface between them and the garden
     channel.ts         One mixer strip: effect, filter and sweep, pan, fader, sends
-    mix.ts             Mixer and melody-voice settings, defaults, validation
+    mix.ts             Instrument list, mixer and melody-voice settings, defaults, validation
     scales.ts          Scales and note mapping
     recording.ts       Records a take: WAV, compressed audio and MIDI together
     pcmCapture.ts      Audio worklet that captures uncompressed output for WAV
@@ -410,7 +433,7 @@ src/
     midi.ts            MIDI file writer
     midiCapture.ts     Captures played notes as MIDI
   presets/
-    snapshot.ts        The saved-garden format, share-link encoding, validation
+    snapshot.ts        The saved-garden format (version 2; version 1 is migrated), share-link encoding, validation
     storage.ts         Browser storage, export and import for saved gardens
   ui/                  React panels: controls, layer rows, mixer, envelope graph, recorder, saved gardens
   App.tsx              Wires the fractal, listener, engine and panels together

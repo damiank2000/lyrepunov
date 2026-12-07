@@ -48,7 +48,7 @@ describe("sanitizeMix", () => {
       character: "Chorus",
       amount: 0.7,
     });
-    expect(mix.percussion).toMatchObject({ volume: -24, character: "None", filterType: "lowpass", slope: 12, lfoRate: "Off" });
+    expect(mix.percussion).toMatchObject({ volume: -40, character: "None", filterType: "lowpass", slope: 12, lfoRate: "Off" });
     expect(mix.bass).toEqual(DEFAULT_MIX.bass);
   });
 

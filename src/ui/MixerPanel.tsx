@@ -8,7 +8,6 @@ import {
   LFO_RATES,
   NEUTRAL_CUTOFF,
   SLOPES,
-  VOLUME_RANGE,
   WAVEFORMS,
   type ChannelMix,
   type Character,
@@ -27,13 +26,15 @@ const FILTER_LABELS: Record<FilterType, string> = { lowpass: "Low-pass", highpas
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const formatPan = (v: number) => (Math.abs(v) < 0.005 ? "Centre" : `${Math.round(Math.abs(v) * 100)}% ${v < 0 ? "L" : "R"}`);
-const formatDb = (v: number) => `${v > 0 ? "+" : ""}${v} dB`;
 const formatHz = (cutoff: number) => {
   const f = cutoffToFrequency(cutoff);
   return f < 1000 ? `${Math.round(f)} Hz` : `${(f / 1000).toFixed(f < 10000 ? 1 : 0)} kHz`;
 };
 
 const sameAs = <T extends object>(a: T, b: T) => (Object.keys(b) as (keyof T)[]).every((k) => a[k] === b[k]);
+
+// Volume lives in the layer rows above the mixer, so strips ignore it for "changed" and reset
+const withoutVolume = ({ volume, ...rest }: ChannelMix) => rest;
 
 interface Props {
   mix: Mix;
@@ -52,9 +53,9 @@ export function MixerPanel({ mix, melodyVoice, onChange, onMelodyVoiceChange }: 
       {LAYERS.map((layer) => {
         const c = mix[layer];
         const isMelody = layer === "melody";
-        const changed = !sameAs(c, DEFAULT_MIX[layer]) || (isMelody && !sameAs(melodyVoice, DEFAULT_MELODY_VOICE));
+        const changed = !sameAs(withoutVolume(c), withoutVolume(DEFAULT_MIX[layer])) || (isMelody && !sameAs(melodyVoice, DEFAULT_MELODY_VOICE));
         const reset = () => {
-          onChange({ ...mix, [layer]: DEFAULT_MIX[layer] });
+          onChange({ ...mix, [layer]: { ...DEFAULT_MIX[layer], volume: c.volume } });
           if (isMelody) onMelodyVoiceChange(DEFAULT_MELODY_VOICE);
         };
         return (
@@ -160,7 +161,6 @@ export function MixerPanel({ mix, melodyVoice, onChange, onMelodyVoiceChange }: 
 
               <fieldset className="strip-group">
                 <legend>Level</legend>
-                <Slider label="Volume" value={c.volume} min={VOLUME_RANGE[0]} max={VOLUME_RANGE[1]} format={formatDb} onChange={(volume) => set(layer, { volume })} />
                 <Slider label="Pan" value={c.pan} min={-1} max={1} step={0.05} format={formatPan} onChange={(pan) => set(layer, { pan })} />
                 <Slider label="Reverb send" value={c.reverb} min={0} max={1} step={0.01} format={pct} onChange={(reverb) => set(layer, { reverb })} />
                 <Slider label="Delay send" value={c.delay} min={0} max={1} step={0.01} format={pct} onChange={(delay) => set(layer, { delay })} />

@@ -158,9 +158,34 @@ body {
 }
 
 .layers {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-direction: column;
   gap: 6px;
+}
+
+.layer-row {
+  display: grid;
+  grid-template-columns: 118px 1fr 48px;
+  align-items: center;
+  gap: 10px;
+}
+
+.layer-row input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--c);
+}
+
+.layer-row output {
+  font-size: 12px;
+  text-align: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.layer-row.silent input[type="range"],
+.layer-row.silent output {
+  opacity: 0.45;
 }
 
 .layer {

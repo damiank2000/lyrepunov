@@ -5,7 +5,7 @@ import { stepWalker, type Walker } from "./engine/listener";
 import { DEFAULT_VIEW, parseSequence, type Point, type Sequence, type View } from "./engine/lyapunov";
 import { COLOR_SCHEMES } from "./render/colorSchemes";
 import { FractalCanvas } from "./render/FractalCanvas";
-import { ActivityLights } from "./ui/ActivityLights";
+import { LayerControls } from "./ui/LayerControls";
 import { NumberField, Section, Select, Slider } from "./ui/controls";
 import { MixerPanel } from "./ui/MixerPanel";
 import { RecorderPanel } from "./ui/RecorderPanel";
@@ -223,7 +223,13 @@ export function App() {
           {playing ? "■ Stop" : "▶ Play"}
         </button>
 
-        <ActivityLights garden={garden} muted={settings.muted} onToggle={toggleLayer} />
+        <LayerControls
+          garden={garden}
+          muted={settings.muted}
+          mix={settings.mix}
+          onToggle={toggleLayer}
+          onVolume={(layer, volume) => updateSettings({ mix: { ...settings.mix, [layer]: { ...settings.mix[layer], volume } } })}
+        />
 
         <RecorderPanel garden={garden} playing={playing} ensurePlaying={ensurePlaying} />
 

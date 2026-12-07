@@ -1,5 +1,5 @@
 import * as Tone from "tone";
-import { cutoffToFrequency, LFO_MAX_CENTS, lfoFrequency, resonanceToQ, type ChannelMix, type Character } from "./mix";
+import { cutoffToFrequency, LFO_MAX_CENTS, lfoFrequency, resonanceToQ, VOLUME_OFF, type ChannelMix, type Character } from "./mix";
 
 type CharacterEffect = Tone.Chorus | Tone.Phaser | Tone.Distortion | Tone.BitCrusher | Tone.AutoFilter;
 
@@ -58,14 +58,17 @@ export class Channel {
     this.delaySend.connect(delay);
   }
 
-  /** baseDb is the level Structure sets for this layer; the mix volume is relative to it. */
+  /**
+   * baseDb is the level Structure sets for this layer; the mix volume is relative to it.
+   * At VOLUME_OFF the channel is silenced outright, sends included.
+   */
   apply(mix: ChannelMix, baseDb: number, muted: boolean, bpm: number) {
     if (mix.character !== this.character) this.setCharacter(mix.character);
     if (this.effect) applyAmount(this.effect, mix.amount);
     this.applyFilter(mix, bpm);
     this.panner.pan.rampTo(mix.pan, 0.1);
     this.fader.volume.rampTo(baseDb + mix.volume, 0.3);
-    this.muteGain.gain.rampTo(muted ? 0 : 1, 0.05);
+    this.muteGain.gain.rampTo(muted || mix.volume <= VOLUME_OFF ? 0 : 1, 0.05);
     this.reverbSend.gain.rampTo(mix.reverb, 0.1);
     this.delaySend.gain.rampTo(mix.delay, 0.1);
   }

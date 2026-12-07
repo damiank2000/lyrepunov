@@ -17,7 +17,7 @@ export const LFO_RATES = { Off: 0, "4 bars": 16, "2 bars": 8, "1 bar": 4, "½ no
 export type LfoRate = keyof typeof LFO_RATES;
 
 export interface ChannelMix {
-  volume: number; // dB, relative to the level Structure sets
+  volume: number; // dB, relative to the level Structure sets; VOLUME_OFF is silent
   pan: number; // -1 (left) .. 1 (right)
   reverb: number; // send, 0..1
   delay: number; // send, 0..1
@@ -43,7 +43,9 @@ export interface MelodyVoice {
   envDecay: number; // 0..1, short pluck .. slow swell
 }
 
-export const VOLUME_RANGE = [-24, 6] as const;
+export const VOLUME_RANGE = [-40, 6] as const;
+/** The fader's bottom position. It means silent, not just quiet. */
+export const VOLUME_OFF = VOLUME_RANGE[0];
 export const LFO_MAX_CENTS = 3600; // ±3 octaves at full depth
 
 const flat: ChannelMix = {

@@ -50,7 +50,9 @@ key press, so nothing sounds until you do.
 | **Volume** | Master level |
 | **Evolution** | Whether the listener wanders while playing, and how fast |
 
-The four layer buttons flash when a layer plays; click one to mute it.
+Each layer has a row with a button and a volume fader. The button flashes when
+the layer plays; click it to mute the layer. The fader runs from **Off** (all
+the way down, completely silent) to +6 dB; double-click it to reset to 0 dB.
 
 ### Mixer
 
@@ -65,8 +67,8 @@ active waveform, sweep or effect, and a dot if it differs from the default.
   (4 bars down to ⅛ notes) with a **Depth** of up to ±3 octaves.
 - **Effect**: one character effect — chorus, phaser, distortion, bitcrusher or
   auto-filter — with an **Amount**.
-- **Level**: volume (relative to what Structure sets), pan, and **sends** to a
-  shared reverb and a shared delay.
+- **Level**: pan, and **sends** to a shared reverb and a shared delay. (Each
+  layer's volume is its fader in the layer rows above.)
 
 ### Recording and MIDI
 
@@ -166,6 +168,11 @@ master volume → limiter → soft clipper → speakers
   washy to dry; mixer settings adjust the balance relative to that.
 - **Mutes use their own gain stage.** Muting by setting a volume to −∞ was
   silently undone when Structure ramped that volume (see history).
+- **A layer's fader goes all the way to silent.** Its volume is relative to the
+  level Structure sets, so a fader whose bottom was just "−24 dB" still left
+  layers audible. The bottom position now means Off and closes the layer's mute
+  stage, sends included. Each layer has one volume control, beside its mute
+  button, rather than a second one inside the mixer strip.
 - **Filter sweeps move the filter's detune in cents**, so they sweep evenly in
   pitch rather than spending most of their time at high frequencies, and their
   rate is computed from the tempo so they stay in time.
@@ -222,6 +229,9 @@ master volume → limiter → soft clipper → speakers
 8. **Limitations pass** — WAV is now captured uncompressed, fixing clipping in
    exports of extreme mixes; saved gardens can be exported and imported as a
    file. Looked into the Supersaw warning and kept it (see design decisions).
+9. **Layer volume faders** — each layer button gained a volume fader whose
+   bottom position is truly silent. Previously the lowest volume was only
+   24 dB down, so layers could still be heard with their volume at minimum.
 
 ## Known limitations
 
@@ -285,7 +295,7 @@ src/
   presets/
     snapshot.ts        The saved-garden format, share-link encoding, validation
     storage.ts         Browser storage, export and import for saved gardens
-  ui/                  React panels: controls, activity lights, mixer, recorder, saved gardens
+  ui/                  React panels: controls, layer rows, mixer, recorder, saved gardens
   App.tsx              Wires the fractal, listener, engine and panels together
 ```
 

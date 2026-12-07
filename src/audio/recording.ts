@@ -1,13 +1,14 @@
 import * as Tone from "tone";
 import type { ChaoticGarden } from "./garden";
 import { MidiCapture } from "./midiCapture";
-import { encodeWav } from "./wav";
+import { PcmCapture } from "./pcmCapture";
 
 export interface Recording {
   id: number;
   name: string; // file name without extension
   duration: number; // seconds
-  blob: Blob; // compressed, as the browser recorded it
+  blob: Blob; // compressed, as the browser recorded it (for the player and small downloads)
+  wav: Blob; // uncompressed, captured directly from the output
   url: string;
   extension: string;
   midi: Blob;
@@ -16,10 +17,14 @@ export interface Recording {
 
 let nextId = 1;
 
-/** Records the garden's master output (via MediaRecorder) and its notes as MIDI. */
+/**
+ * Records the garden's output three ways at once: uncompressed for WAV, compressed
+ * (via MediaRecorder) for playback and small downloads, and its notes as MIDI.
+ */
 export class SessionRecorder {
   private recorder: Tone.Recorder | null = null;
   private midi = new MidiCapture();
+  private pcm = new PcmCapture();
   private source: Tone.ToneAudioNode | null = null;
   private startedAt = 0;
 
@@ -36,6 +41,7 @@ export class SessionRecorder {
     this.recorder ??= new Tone.Recorder();
     this.source = source;
     source.connect(this.recorder);
+    await this.pcm.start(source);
     await this.recorder.start();
     this.midi.start(garden);
     this.startedAt = performance.now();
@@ -45,7 +51,7 @@ export class SessionRecorder {
     const recorder = this.recorder!;
     const midiNotes = this.midi.noteCount;
     const midi = this.midi.stop();
-    const blob = await recorder.stop();
+    const [blob, wav] = await Promise.all([recorder.stop(), this.pcm.stop()]);
     this.source?.disconnect(recorder);
     this.source = null;
     const mime = blob.type || recorder.mimeType;
@@ -54,19 +60,13 @@ export class SessionRecorder {
       name: `chaotic-garden-${timestamp()}`,
       duration: (performance.now() - this.startedAt) / 1000,
       blob,
+      wav,
       url: URL.createObjectURL(blob),
       extension: mime.includes("ogg") ? "ogg" : mime.includes("mp4") ? "m4a" : "webm",
       midi,
       midiNotes,
     };
   }
-}
-
-/** Decodes a compressed recording and re-encodes it as WAV. */
-export async function toWav(blob: Blob): Promise<Blob> {
-  const audio = await Tone.getContext().decodeAudioData(await blob.arrayBuffer());
-  const channels = Array.from({ length: audio.numberOfChannels }, (_, c) => audio.getChannelData(c));
-  return encodeWav(channels, audio.sampleRate);
 }
 
 function timestamp() {

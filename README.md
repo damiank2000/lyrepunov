@@ -73,7 +73,8 @@ active waveform, sweep or effect, and a dot if it differs from the default.
 **Record** captures what you hear (and starts playback if needed). Each take
 appears with a player and three downloads:
 
-- **WAV** — uncompressed, opens in any audio editor.
+- **WAV** — uncompressed and sample-exact, captured directly from the output;
+  opens in any audio editor.
 - **.webm / .ogg** — the browser's compressed recording, much smaller.
 - **MIDI** — the notes themselves, one track per part (Bass, Melody,
   Percussion, Drone, Grains) with General MIDI instruments; percussion is on
@@ -91,6 +92,11 @@ thumbnail. Click one to load it. **🔗** or **Copy link to this garden** copies
 link that opens the app with exactly that setup on any device. Master volume
 and layer mutes are left out: they're listening preferences, not part of the
 piece.
+
+**Export all** downloads every saved garden (with thumbnails) as a JSON file,
+for backup or to move them to another browser or device. **Import…** adds the
+gardens from such a file; ones already present are skipped, and a file that
+isn't an export is rejected.
 
 ## How it works
 
@@ -139,7 +145,9 @@ each layer's instruments
                                                                                    ├→ reverb send ┐
                                                                                    └→ delay send ─┤
 shared reverb / delay (delay also feeds the reverb) ───────────────────────────────────→ master ┘
-master volume → limiter → soft clipper → speakers and recorder
+master volume → limiter → soft clipper → speakers
+                                       ├→ PCM capture worklet → WAV
+                                       └→ MediaRecorder → compressed audio
 ```
 
 ## Design decisions
@@ -171,8 +179,18 @@ master volume → limiter → soft clipper → speakers and recorder
   time, so notes land on the grid even across tempo changes; files start at a
   bar line so bars align in a DAW. The drone is continuous, so MIDI represents
   it as a held root and fifth each bar.
-- **WAV is decoded from the browser's compressed recording** using the
-  browser's own MediaRecorder, which is simple and reliable; see limitations.
+- **WAV is captured directly, not decoded from the compressed recording.** An
+  audio worklet stores the output as 16-bit samples while recording. WAV first
+  came from decoding the browser's compressed (Opus) recording, but lossy
+  compression overshot on loud, distorted mixes and the WAV clipped. Direct
+  capture is sample-exact and needs no conversion; the cost is about 11 MB of
+  memory per minute recorded. Silent stretches arrive at the worklet as empty
+  input and are written as silence, so the WAV keeps real time. The compressed
+  recording is kept for the in-page player and small downloads.
+- **Synth voices are created on demand.** Tone.js builds polyphonic voices as
+  they're needed and disposes of idle ones every second. Building them up
+  front was tried, to avoid a one-off Tone.js warning, but Tone's clean-up
+  undoes it and the silent pre-roll dropped real notes, so it was reverted.
 - **Saved gardens and links are validated on load.** Missing or out-of-range
   values fall back to defaults or are clamped, so a hand-edited or old link
   can't break the app, and gardens saved before a feature existed still load.
@@ -200,23 +218,30 @@ master volume → limiter → soft clipper → speakers and recorder
    resonant filter with a tempo-synced sweep on every strip; the melody gained
    waveforms and a per-note filter envelope; the master gained a limiter and
    soft clipper.
+7. **Documentation** — this README and a `CLAUDE.md` policy to keep it current.
+8. **Limitations pass** — WAV is now captured uncompressed, fixing clipping in
+   exports of extreme mixes; saved gardens can be exported and imported as a
+   file. Looked into the Supersaw warning and kept it (see design decisions).
 
 ## Known limitations
 
 - **The sound balance hasn't been tuned by ear.** Levels were set from
   measurements of recordings; layer balance and default sends may want
   adjusting after listening.
-- **WAV exports of extreme mixes can clip.** WAV is decoded from the browser's
-  compressed recording, and lossy compression overshoots on deliberately
-  maxed-out, heavily distorted material. Normal mixes are unaffected, and
-  live output is protected. Capturing uncompressed audio directly would fix it.
 - **Saved gardens are per browser.** They live in local storage, so clearing
-  site data removes them; use share links to move gardens between devices.
+  site data removes them. Use **Export all** to back them up or move them, or
+  share links for a single garden. There's no automatic sync: that would need
+  a server.
+- **Recordings are held in memory** until you leave the page: about 11 MB per
+  minute for the WAV, plus the compressed copy. Very long takes use a lot of
+  memory; download and delete takes you're done with.
 - **Zoom has a floor** of about 0.00001 in *a* and *b*, where the GPU's 32-bit
   floats run out of precision.
 - **WebGL2 is required** for the fractal.
-- Tone.js logs one harmless timing warning the first time Supersaw plays,
-  while it sets up the extra oscillators.
+- Tone.js logs one harmless timing warning the first time Supersaw plays, as
+  it builds a voice inside the sequencer callback. Removing it would mean
+  patching Tone or filtering its logger, which would also hide genuine timing
+  mistakes, so it stays.
 
 ## Development
 
@@ -228,8 +253,9 @@ npm run build   # type-check and production build into dist/
 npm run preview # serve the production build
 ```
 
-Tests cover the Lyapunov maths and listener, the WAV encoder, the MIDI writer
-(read back by a small parser), mix and snapshot validation, and storage.
+Tests cover the Lyapunov maths and listener, the WAV writer, the MIDI writer
+(read back by a small parser), mix and snapshot validation, storage, and
+export/import.
 Behaviour that needs a real browser and audio — rendering, recording, effects,
 routing — has been checked by driving headless Firefox and measuring the
 recorded audio.
@@ -251,13 +277,14 @@ src/
     channel.ts         One mixer strip: effect, filter and sweep, pan, fader, sends
     mix.ts             Mixer and melody-voice settings, defaults, validation
     scales.ts          Scales and note mapping
-    recording.ts       Audio recording and WAV conversion
-    wav.ts             WAV encoder
+    recording.ts       Records a take: WAV, compressed audio and MIDI together
+    pcmCapture.ts      Audio worklet that captures uncompressed output for WAV
+    wav.ts             WAV file writer
     midi.ts            MIDI file writer
     midiCapture.ts     Captures played notes as MIDI
   presets/
     snapshot.ts        The saved-garden format, share-link encoding, validation
-    storage.ts         Browser storage for saved gardens
+    storage.ts         Browser storage, export and import for saved gardens
   ui/                  React panels: controls, activity lights, mixer, recorder, saved gardens
   App.tsx              Wires the fractal, listener, engine and panels together
 ```

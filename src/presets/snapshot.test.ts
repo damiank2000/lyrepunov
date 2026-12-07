@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SNAPSHOT, decodeSnapshot, encodeSnapshot, sanitizeSnapshot, shareUrl, snapshotFromHash } from "./snapshot";
-import { loadSaved, storeSaved, type SavedGarden } from "./storage";
+import { exportSaved, loadSaved, mergeSaved, parseExport, storeSaved, type SavedGarden } from "./storage";
 
 const custom = {
   ...DEFAULT_SNAPSHOT,
@@ -95,5 +95,34 @@ describe("storage", () => {
   it("reports failure when the browser refuses to store", () => {
     const full = { setItem: () => { throw new Error("QuotaExceeded"); } } as unknown as Storage;
     expect(storeSaved([], full)).toBe(false);
+  });
+});
+
+describe("export and import", () => {
+  const garden = (id: string, savedAt: number, name = id): SavedGarden => ({ id, name, savedAt, snapshot: custom });
+
+  it("round-trips every garden through an export file", () => {
+    const list = [garden("a", 2), garden("b", 1)];
+    expect(parseExport(exportSaved(list))).toEqual(list);
+  });
+
+  it("accepts a bare list and drops invalid entries", () => {
+    expect(parseExport(JSON.stringify([garden("a", 1), { id: "no snapshot" }]))?.map((g) => g.id)).toEqual(["a"]);
+  });
+
+  it("rejects files that aren't garden exports", () => {
+    expect(parseExport("not json")).toBeNull();
+    expect(parseExport(JSON.stringify({ kind: "something-else", gardens: [] }))).toBeNull();
+    expect(parseExport(JSON.stringify({ hello: 1 }))).toBeNull();
+  });
+
+  it("merges new gardens, skips ones already present, and sorts newest first", () => {
+    const existing = [garden("a", 5), garden("b", 1)];
+    const incoming = [garden("a", 5, "renamed copy"), garden("c", 3), garden("c", 3)];
+    const { list, added, skipped } = mergeSaved(existing, incoming);
+    expect(list.map((g) => g.id)).toEqual(["a", "c", "b"]);
+    expect(list[0].name).toBe("a"); // the existing garden wins
+    expect(added).toBe(1);
+    expect(skipped).toBe(2);
   });
 });

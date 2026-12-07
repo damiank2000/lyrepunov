@@ -1,16 +1,12 @@
-/** Encodes channels of float samples (-1..1) as a 16-bit PCM WAV file. */
-export function encodeWav(channels: Float32Array[], sampleRate: number): Blob {
-  const numChannels = channels.length;
-  const numFrames = channels[0]?.length ?? 0;
-  const bytesPerSample = 2;
-  const dataSize = numFrames * numChannels * bytesPerSample;
-  const view = new DataView(new ArrayBuffer(44 + dataSize));
-
+/** The 44-byte header of a 16-bit PCM WAV file. */
+export function wavHeader(dataBytes: number, numChannels: number, sampleRate: number): ArrayBuffer {
+  const view = new DataView(new ArrayBuffer(44));
   const writeString = (offset: number, s: string) => {
     for (let i = 0; i < s.length; i++) view.setUint8(offset + i, s.charCodeAt(i));
   };
+  const bytesPerSample = 2;
   writeString(0, "RIFF");
-  view.setUint32(4, 36 + dataSize, true);
+  view.setUint32(4, 36 + dataBytes, true);
   writeString(8, "WAVE");
   writeString(12, "fmt ");
   view.setUint32(16, 16, true); // fmt chunk size
@@ -21,15 +17,16 @@ export function encodeWav(channels: Float32Array[], sampleRate: number): Blob {
   view.setUint16(32, numChannels * bytesPerSample, true); // block align
   view.setUint16(34, 16, true); // bits per sample
   writeString(36, "data");
-  view.setUint32(40, dataSize, true);
+  view.setUint32(40, dataBytes, true);
+  return view.buffer;
+}
 
-  let offset = 44;
-  for (let i = 0; i < numFrames; i++) {
-    for (let c = 0; c < numChannels; c++) {
-      const s = Math.max(-1, Math.min(1, channels[c][i]));
-      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
-      offset += bytesPerSample;
-    }
-  }
-  return new Blob([view.buffer], { type: "audio/wav" });
+/**
+ * A WAV file from chunks of interleaved 16-bit samples. The chunks become parts
+ * of the Blob directly, so long recordings aren't copied into one big buffer.
+ * (WAV samples are little-endian, as are the browsers' typed arrays in practice.)
+ */
+export function pcm16Wav(chunks: Int16Array[], numChannels: number, sampleRate: number): Blob {
+  const dataBytes = chunks.reduce((n, c) => n + c.byteLength, 0);
+  return new Blob([wavHeader(dataBytes, numChannels, sampleRate), ...chunks], { type: "audio/wav" });
 }

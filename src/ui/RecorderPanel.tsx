@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChaoticGarden } from "../audio/garden";
-import { SessionRecorder, toWav, type Recording } from "../audio/recording";
+import { SessionRecorder, type Recording } from "../audio/recording";
 
 interface Props {
   garden: ChaoticGarden;
@@ -24,7 +24,6 @@ export function RecorderPanel({ garden, playing, ensurePlaying }: Props) {
   const [busy, setBusy] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [recordings, setRecordings] = useState<Recording[]>([]);
-  const [converting, setConverting] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const start = async () => {
@@ -66,24 +65,9 @@ export function RecorderPanel({ garden, playing, ensurePlaying }: Props) {
     if (!playing && recording && !busy) stop();
   }, [playing]);
 
-  const saveWav = async (rec: Recording) => {
-    setConverting(rec.id);
-    setError(null);
-    try {
-      const wav = await toWav(rec.blob);
-      const url = URL.createObjectURL(wav);
-      download(url, `${rec.name}.wav`);
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    } catch (e) {
-      setError(`Couldn't convert to WAV: ${(e as Error).message}`);
-    } finally {
-      setConverting(null);
-    }
-  };
-
-  const saveMidi = (rec: Recording) => {
-    const url = URL.createObjectURL(rec.midi);
-    download(url, `${rec.name}.mid`);
+  const saveBlob = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
+    download(url, filename);
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
 
@@ -119,8 +103,8 @@ export function RecorderPanel({ garden, playing, ensurePlaying }: Props) {
               <audio controls src={rec.url} preload="metadata" />
               <div className="recording-actions">
                 <span className="save-label">Save</span>
-                <button className="secondary" onClick={() => saveWav(rec)} disabled={converting === rec.id} title="Uncompressed audio">
-                  {converting === rec.id ? "…" : "WAV"}
+                <button className="secondary" onClick={() => saveBlob(rec.wav, `${rec.name}.wav`)} title="Uncompressed audio">
+                  WAV
                 </button>
                 <button
                   className="secondary"
@@ -131,7 +115,7 @@ export function RecorderPanel({ garden, playing, ensurePlaying }: Props) {
                 </button>
                 <button
                   className="secondary"
-                  onClick={() => saveMidi(rec)}
+                  onClick={() => saveBlob(rec.midi, `${rec.name}.mid`)}
                   disabled={rec.midiNotes === 0}
                   title={rec.midiNotes ? `${rec.midiNotes} notes, one track per layer` : "No notes were played"}
                 >

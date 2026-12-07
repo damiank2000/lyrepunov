@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { shareUrl, type Snapshot } from "../presets/snapshot";
-import { loadSaved, storeSaved, type SavedGarden } from "../presets/storage";
+import { exportSaved, loadSaved, mergeSaved, parseExport, storeSaved, type SavedGarden } from "../presets/storage";
 
 interface Props {
   getSnapshot: () => Snapshot;
@@ -59,6 +59,27 @@ export function SavedPanel({ getSnapshot, getThumbnail, suggestedName, onLoad }:
     if (await copyLink(snapshot)) flash("Link copied");
   };
 
+  const exportAll = () => {
+    const url = URL.createObjectURL(new Blob([exportSaved(saved)], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `chaotic-garden-saves-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+
+  const importFile = async (file: File) => {
+    const incoming = parseExport(await file.text());
+    if (!incoming) {
+      flash("That file isn't a Chaotic Garden export", true);
+      return;
+    }
+    const { list, added, skipped } = mergeSaved(saved, incoming);
+    if (added) update(list);
+    const plural = (n: number) => `${n} garden${n === 1 ? "" : "s"}`;
+    flash(added ? `Imported ${plural(added)}${skipped ? ` (${skipped} already here)` : ""}` : `No new gardens: all ${plural(skipped)} already here`);
+  };
+
   return (
     <div className="saved">
       <form
@@ -77,6 +98,23 @@ export function SavedPanel({ getSnapshot, getThumbnail, suggestedName, onLoad }:
         Copy link to this garden
       </button>
       {status && <p className={`hint${status.error ? " error" : ""}`}>{status.text}</p>}
+      <div className="row even">
+        <button className="secondary" onClick={exportAll} disabled={saved.length === 0} title="Download every saved garden as a backup file">
+          Export all
+        </button>
+        <label className="secondary file-button" title="Add saved gardens from an export file">
+          Import…
+          <input
+            type="file"
+            accept=".json,application/json"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = ""; // allow importing the same file again
+              if (file) importFile(file);
+            }}
+          />
+        </label>
+      </div>
       {saved.length > 0 && (
         <ul className="saved-list">
           {saved.map((g) => (

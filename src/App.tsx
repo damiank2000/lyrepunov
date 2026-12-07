@@ -4,7 +4,7 @@ import { NOTE_NAMES, SCALES, type ScaleName } from "./audio/scales";
 import { stepWalker, type Walker } from "./engine/listener";
 import { DEFAULT_VIEW, parseSequence, type Point, type Sequence, type View } from "./engine/lyapunov";
 import { COLOR_SCHEMES } from "./render/colorSchemes";
-import { FractalCanvas } from "./render/FractalCanvas";
+import { FractalCanvas, type FractalHandle } from "./render/FractalCanvas";
 import { LayerControls } from "./ui/LayerControls";
 import { NumberField, Section, Select, Slider } from "./ui/controls";
 import { MixerPanel } from "./ui/MixerPanel";
@@ -39,6 +39,8 @@ const INITIAL_SETTINGS: GardenSettings = {
 const schemeIndexOf = (name: string) => Math.max(0, COLOR_SCHEMES.findIndex((s) => s.name === name));
 
 const EVOLVE_INTERVAL_MS = 80;
+// The readout under the fractal changes slowly; repainting it at the walking rate is wasted work
+const READOUT_INTERVAL_MS = 1000;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 function inView(p: Point, v: View): Point {
@@ -56,7 +58,8 @@ export function App() {
   const [evolve, setEvolve] = useState(INITIAL.evolve);
   const [evolveSpeed, setEvolveSpeed] = useState(INITIAL.evolveSpeed);
   const [playing, setPlaying] = useState(false);
-  const [readout, setReadout] = useState({ lambda: 0, period: 0 });
+  const [readout, setReadout] = useState({ a: INITIAL.listener.a, b: INITIAL.listener.b, lambda: 0, period: 0 });
+  const canvas = useRef<FractalHandle>(null);
 
   const gardenRef = useRef<ChaoticGarden>();
   gardenRef.current ??= new ChaoticGarden(INITIAL_SETTINGS);
@@ -71,22 +74,34 @@ export function App() {
 
   const changeView = useCallback((v: View) => {
     setView(v);
-    // Keep the listener on screen so the walk can't get stuck outside the view
-    setListener((p) => {
-      const clamped = inView(p, v);
-      walker.current = { ...walker.current, ...clamped };
-      return clamped;
-    });
+    // Keep the listener on screen so the walk can't get stuck outside the view. The walker, not
+    // the `listener` state, knows where the wandering listener is now.
+    const clamped = inView({ a: walker.current.a, b: walker.current.b }, v);
+    walker.current = { ...walker.current, ...clamped };
+    setListener(clamped);
   }, []);
 
   const updateSettings = (patch: Partial<GardenSettings>) => setSettings((s) => ({ ...s, ...patch }));
 
   useEffect(() => garden.update(settings), [garden, settings]);
 
+  // Wandering updates the walker and the audio directly, not React state, so only moves the user
+  // makes (and sequence changes) come through here. The readout follows at its own pace.
+  const refreshReadout = useCallback(() => {
+    const { a, b } = walker.current;
+    const { lambda, period } = garden.state;
+    setReadout((r) => (r.a === a && r.b === b && r.lambda === lambda && r.period === period ? r : { a, b, lambda, period }));
+  }, [garden]);
+
   useEffect(() => {
-    garden.setListener(listener, sequence);
-    setReadout({ ...garden.state });
-  }, [garden, listener, sequence]);
+    garden.setListener({ a: walker.current.a, b: walker.current.b }, sequence);
+    refreshReadout();
+  }, [garden, listener, sequence, refreshReadout]);
+
+  useEffect(() => {
+    const id = setInterval(refreshReadout, READOUT_INTERVAL_MS);
+    return () => clearInterval(id);
+  }, [refreshReadout]);
 
   // Evolution: the listener wanders, seeking regions that match the Chaos setting
   const latest = useRef({ view, sequence, chaos: settings.chaos, evolveSpeed });
@@ -96,10 +111,12 @@ export function App() {
     const id = setInterval(() => {
       const { view: v, sequence: seq, chaos, evolveSpeed: speed } = latest.current;
       walker.current = stepWalker(walker.current, v, seq, chaos, 0.001 + speed * 0.011);
-      setListener({ a: walker.current.a, b: walker.current.b });
+      const p = { a: walker.current.a, b: walker.current.b };
+      garden.setListener(p, seq);
+      canvas.current?.moveListener(p);
     }, EVOLVE_INTERVAL_MS);
     return () => clearInterval(id);
-  }, [playing, evolve]);
+  }, [garden, playing, evolve]);
 
   const togglePlay = useCallback(async () => {
     if (garden.isPlaying) {
@@ -156,7 +173,7 @@ export function App() {
     view,
     iterations,
     scheme: COLOR_SCHEMES[schemeIndex].name,
-    listener,
+    listener: { a: walker.current.a, b: walker.current.b },
     chaos: settings.chaos,
     structure: settings.structure,
     tempo: settings.tempo,
@@ -195,6 +212,7 @@ export function App() {
     <div className="app">
       <main className="stage">
         <FractalCanvas
+          ref={canvas}
           view={view}
           sequence={sequence}
           iterations={iterations}
@@ -204,8 +222,8 @@ export function App() {
           onViewChange={changeView}
         />
         <div className="readout">
-          <span>a {listener.a.toFixed(4)}</span>
-          <span>b {listener.b.toFixed(4)}</span>
+          <span>a {readout.a.toFixed(4)}</span>
+          <span>b {readout.b.toFixed(4)}</span>
           <span>λ {readout.lambda.toFixed(3)}</span>
           <span className={`region region-${region.split(" ")[0].toLowerCase()}`}>{region}</span>
           {readout.period > 0 && <span>period {readout.period}</span>}

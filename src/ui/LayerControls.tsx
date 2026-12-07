@@ -24,11 +24,16 @@ export function LayerControls({ garden, muted, mix, onToggle, onVolume }: Props)
 
   useEffect(() => {
     let frame = 0;
+    // Only touch the DOM when a light's brightness actually changes: most frames, none do
+    const shown: Partial<Record<Layer, string>> = {};
     const draw = () => {
       const now = performance.now();
       for (const layer of LAYERS) {
-        const glow = Math.max(0, 1 - (now - garden.activity[layer]) / GLOW_MS);
-        refs.current[layer]?.style.setProperty("--glow", glow.toFixed(2));
+        const glow = Math.max(0, 1 - (now - garden.activity[layer]) / GLOW_MS).toFixed(2);
+        if (glow !== shown[layer]) {
+          shown[layer] = glow;
+          refs.current[layer]?.style.setProperty("--glow", glow);
+        }
       }
       frame = requestAnimationFrame(draw);
     };

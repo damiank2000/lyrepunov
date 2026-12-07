@@ -35,7 +35,9 @@ key press, so nothing sounds until you do.
   trail shows where it has been.
 - Below the image: the listener's position (*a*, *b*), the Lyapunov exponent
   *λ*, whether the region is **Stable**, **Chaotic** or at the **Edge of
-  chaos**, and the length of the repeating pattern in stable regions.
+  chaos**, and the length of the repeating pattern in stable regions. While
+  the listener wanders, this readout refreshes about once a second; the marker
+  itself moves smoothly.
 - **Fractal** section: presets, the **A/B sequence** (up to 64 letters), the
   *a*/*b* ranges, **Detail** (iterations per pixel) and five colour schemes.
 
@@ -186,6 +188,29 @@ master volume → limiter → soft clipper → speakers
   time, so notes land on the grid even across tempo changes; files start at a
   bar line so bars align in a DAW. The drone is continuous, so MIDI represents
   it as a held root and fifth each bar.
+- **The wandering listener doesn't go through React.** It used to update
+  React state about 12 times a second, which re-rendered the whole app, resized
+  and redrew the marker canvas, and repainted the readout each time. Now each
+  step updates the audio and asks the fractal canvas to move the marker
+  directly; the canvas redraws at most once per frame, never reallocates its
+  bitmap (it is also capped at 2× pixel ratio, like the fractal itself) and
+  strokes the trail in eight bands instead of 160 separate lines. React hears
+  about a move only when the user makes one, and the readout polls once a
+  second. The saved-garden position is read from the walker, not from state.
+- **Control changes are batched, and only what changed is applied.** A slider
+  drag fires dozens of changes a second. The engine applies them at most every
+  40 ms and only touches the layers, voice and effects whose settings
+  actually differ, instead of re-setting every parameter on every layer (and
+  all twelve melody voices) each time.
+- **A bigger audio buffer and a longer lookahead.** The audio context uses
+  Tone's "playback" latency hint and a 0.2 s scheduling lookahead (default
+  0.1 s). The cost is a little control latency; the benefit is that a stall on
+  the main thread (painting, a slider drag, a busy phone) doesn't make notes
+  late or starve the audio thread, which is heard as cracks and stutter.
+- **The fractal redraws once per frame, and hovering is free.** Pan, zoom and
+  Detail changes are coalesced into one shader pass per frame, and pointer
+  move listeners exist only while a button is held. The layer lights only
+  touch the page when a light's brightness changes.
 - **WAV is captured directly, not decoded from the compressed recording.** An
   audio worklet stores the output as 16-bit samples while recording. WAV first
   came from decoding the browser's compressed (Opus) recording, but lossy
@@ -232,6 +257,16 @@ master volume → limiter → soft clipper → speakers
 9. **Layer volume faders** — each layer button gained a volume fader whose
    bottom position is truly silent. Previously the lowest volume was only
    24 dB down, so layers could still be heard with their volume at minimum.
+10. **Cracks and stutter** — reported on a phone and an old PC, worse with the
+    page visible, while moving sliders (resonance especially) and while moving
+    the mouse over the fractal. Measuring the real app's output in Edge ruled
+    out clipping: even with every control at its worst the output peaked at
+    0.72 (about −3 dBFS) and resonance produced no clicks. The cause was
+    main-thread load making scheduled notes late, so the listener, canvas,
+    readout, slider handling and lights were made cheap (see design
+    decisions). In headless Edge the main thread was busy 29% → 20% of the time
+    while wandering, and JavaScript time during a resonance drag fell from
+    31% to 13%.
 
 ## Known limitations
 
@@ -245,6 +280,12 @@ master volume → limiter → soft clipper → speakers
 - **Recordings are held in memory** until you leave the page: about 11 MB per
   minute for the WAV, plus the compressed copy. Very long takes use a lot of
   memory; download and delete takes you're done with.
+- **The cracks-and-stutter fix is measured on a desktop only.** The savings
+  above come from headless Edge on a PC; it hasn't been confirmed by ear on a
+  phone. The larger audio buffer showed no change there (Windows reports 10 ms
+  either way), so any effect would be on Android. If stutter persists with
+  many layers and effects on, reducing the melody's polyphony (12 voices) is
+  the next thing to try.
 - **Zoom has a floor** of about 0.00001 in *a* and *b*, where the GPU's 32-bit
   floats run out of precision.
 - **WebGL2 is required** for the fractal.

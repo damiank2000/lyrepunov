@@ -53,6 +53,14 @@ const KICK = 36;
 const SNARE = 38;
 const CLOSED_HAT = 42;
 
+// Slider drags arrive far faster than they need applying; changes are batched to this interval.
+const APPLY_INTERVAL_MS = 40;
+// A bigger audio buffer and a longer scheduling lookahead than Tone's defaults trade a little
+// control latency for resilience: the main thread can stall (painting, React) without notes
+// arriving late or the audio thread running dry.
+const LATENCY_HINT = "playback";
+const LOOK_AHEAD_S = 0.2;
+
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const midiToFreq = (m: number) => Tone.Frequency(m, "midi").toFrequency();
@@ -87,6 +95,10 @@ export class ChaoticGarden {
   private pending = { kick: false, snare: false, hat: false };
   private built = false;
   private playing = false;
+  /** What the audio graph currently reflects, so an update only touches what changed. */
+  private applied: Partial<Omit<GardenSettings, "chaos" | "scale" | "structure">> & { structure?: number } = {};
+  private lastApply = 0;
+  private applyTimer: ReturnType<typeof setTimeout> | undefined;
 
   // Audio graph, built on first start (browsers require a user gesture)
   private master!: Tone.Volume;
@@ -121,6 +133,7 @@ export class ChaoticGarden {
   }
 
   async start() {
+    if (!this.built) Tone.setContext(new Tone.Context({ latencyHint: LATENCY_HINT, lookAhead: LOOK_AHEAD_S }));
     await Tone.start();
     if (!this.built) this.build();
     this.applySettings();
@@ -150,7 +163,11 @@ export class ChaoticGarden {
 
   update(settings: GardenSettings) {
     this.settings = settings;
-    if (this.built) this.applySettings();
+    if (!this.built) return;
+    // Apply now if it has been a while, otherwise once the interval is up (with the latest values)
+    const wait = APPLY_INTERVAL_MS - (performance.now() - this.lastApply);
+    if (wait <= 0) this.applySettings();
+    else this.applyTimer ??= setTimeout(() => this.applySettings(), wait);
   }
 
   /** Moves the listening point. Orbits keep their x, so the music morphs rather than restarts. */
@@ -237,22 +254,40 @@ export class ChaoticGarden {
     this.built = true;
   }
 
+  /** Brings the audio graph in line with the settings, touching only what has changed. */
   private applySettings() {
+    clearTimeout(this.applyTimer);
+    this.applyTimer = undefined;
+    this.lastApply = performance.now();
     const { tempo, volume, structure: s, muted, root, mix, melodyVoice } = this.settings;
-    Tone.getTransport().bpm.rampTo(tempo, 0.3);
-    this.master.volume.rampTo(volume, 0.1);
+    const was = this.applied;
+    const structureChanged = s !== was.structure;
+    const tempoChanged = tempo !== was.tempo;
+
+    if (tempoChanged) Tone.getTransport().bpm.rampTo(tempo, 0.3);
+    if (volume !== was.volume) this.master.volume.rampTo(volume, 0.1);
 
     // Free-form: washy and soft. Melodic: drier, punchier, percussion forward.
     // The user's mix applies on top of these levels.
     const baseDb: Record<Layer, number> = { bass: -6, melody: -10, percussion: lerp(-22, -6, s), texture: lerp(-6, -16, s) };
-    for (const layer of LAYERS) this.channels[layer].apply(mix[layer], baseDb[layer], muted[layer], tempo);
-    this.reverbReturn.gain.rampTo(lerp(1.5, 0.55, s), 0.5);
-    this.applyMelodyVoice(melodyVoice, s);
-    this.bass.set({ envelope: { attack: lerp(0.3, 0.01, s), release: lerp(2, 0.2, s) } });
+    for (const layer of LAYERS) {
+      // A layer's strip depends on its own mix and mute, the base level (Structure) and the tempo (sweep)
+      if (mix[layer] !== was.mix?.[layer] || muted[layer] !== was.muted?.[layer] || structureChanged || tempoChanged) {
+        this.channels[layer].apply(mix[layer], baseDb[layer], muted[layer], tempo);
+      }
+    }
+    if (structureChanged) {
+      this.reverbReturn.gain.rampTo(lerp(1.5, 0.55, s), 0.5);
+      this.bass.set({ envelope: { attack: lerp(0.3, 0.01, s), release: lerp(2, 0.2, s) } });
+    }
+    if (structureChanged || melodyVoice !== was.melodyVoice) this.applyMelodyVoice(melodyVoice, s);
 
-    const droneRoot = midiToFreq(36 + root);
-    this.drone.frequency.rampTo(droneRoot, 1);
-    this.droneFifth.frequency.rampTo(droneRoot * 1.5, 1);
+    if (root !== was.root) {
+      const droneRoot = midiToFreq(36 + root);
+      this.drone.frequency.rampTo(droneRoot, 1);
+      this.droneFifth.frequency.rampTo(droneRoot * 1.5, 1);
+    }
+    this.applied = { tempo, volume, structure: s, muted, root, mix, melodyVoice };
   }
 
   private applyMelodyVoice(voice: MelodyVoice, s: number) {

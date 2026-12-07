@@ -2,55 +2,269 @@
 
 Lyapunov fractals rendered live in the browser and turned into generative music.
 
-A **listening point** wanders across the fractal. The Lyapunov exponent and the
-orbit of the logistic map at that point drive four musical layers:
+**Live app:** https://damiank2000.github.io/lyrepunov/
 
-| Layer      | Driven by                                                                 |
-| ---------- | ------------------------------------------------------------------------- |
-| Bass       | Loops the attractor's cycle in stable regions; holds the root when chaotic |
-| Melody     | Notes picked from a running orbit; Structure limits leaps, favours chord tones |
-| Percussion | Fires when the orbit crosses thresholds; quantised to the beat by Structure |
-| Texture    | Drone, wind and grains that brighten and thicken as chaos rises           |
-| Evolution  | The listener drifts, seeking ground whose chaos matches the Chaos control  |
+A **listening point** wanders across a Lyapunov fractal. At each moment, the
+maths at that point — how stable or chaotic the system is there, and the values
+its orbit passes through — drives a four-layer piece of music called the
+*Chaotic Garden*. Stable regions sound settled and repetitive; chaotic regions
+sound restless and bright. You can steer the listener, reshape the fractal, mix
+and process each layer, record the result as audio and MIDI, and save or share
+any combination of settings.
 
-Controls: **Chaos** (Predictable → Unstable), **Tempo** (BPM) and **Musical
-structure** (Free-form ambient → Melodic and rhythmic).
+## Contents
 
-The **Mixer** has a strip per layer: volume and pan, sends to a shared reverb
-and delay, a resonant filter (low-, high- or band-pass, 12 or 24 dB/oct, with a
-tempo-synced sweep), and one character effect (chorus, phaser, distortion,
-bitcrusher or auto-filter) with an amount. Mix settings sit on top of the levels
-Structure sets, so Structure still moves the piece from washy to dry.
+- [Using the app](#using-the-app)
+- [How it works](#how-it-works)
+- [Design decisions](#design-decisions)
+- [Project history](#project-history)
+- [Known limitations](#known-limitations)
+- [Development](#development)
+- [Project layout](#project-layout)
+- [Deployment](#deployment)
 
-The melody strip also sets the **synth voice**: waveform (Auto, sawtooth,
-square, pulse or supersaw) and a per-note filter envelope for plucks and
-swells. A limiter and soft clipper on the master keep resonant, distorted
-mixes from spiking above −1 dBFS.
+## Using the app
 
-**Record** captures the master output. Each take can be played back in the
-page and saved as WAV, or in the browser's compressed format (WebM or Ogg).
-It also captures the notes as a **MIDI** file: one track per part (bass,
-melody, percussion on the General MIDI drum channel, drone and grains), placed
-on the transport's beat grid with a tempo map, ready to drop into a DAW.
+Press **Play** (or the space bar). Browsers only allow audio after a click or
+key press, so nothing sounds until you do.
 
-**Saved gardens** store the fractal, listener position and musical settings in
-the browser (volume and layer mutes are left out). Any garden can be shared as
-a link that opens the app with exactly that setup.
+### The fractal
+
+- **Drag** to pan, **scroll** to zoom.
+- **Click** anywhere, or **drag the marker**, to move the listener. A fading
+  trail shows where it has been.
+- Below the image: the listener's position (*a*, *b*), the Lyapunov exponent
+  *λ*, whether the region is **Stable**, **Chaotic** or at the **Edge of
+  chaos**, and the length of the repeating pattern in stable regions.
+- **Fractal** section: presets, the **A/B sequence** (up to 64 letters), the
+  *a*/*b* ranges, **Detail** (iterations per pixel) and five colour schemes.
+
+### Music
+
+| Control | What it does |
+| --- | --- |
+| **Chaos** (Predictable → Unstable) | Sets the kind of ground the wandering listener seeks: deep stable regions at 0%, strongly chaotic ones at 100% |
+| **Tempo** (40–180 BPM) | Speed of the sequencer, the bass and percussion grid, and filter sweeps |
+| **Musical structure** (Free-form → Melodic) | Free-form is ambient: washy, sparse, loose timing, soft tones. Melodic is rhythmic: drier, stepwise melodies on chord tones, drums locked to the beat |
+| **Scale** and **Key** | Every pitched note is drawn from this scale |
+| **Volume** | Master level |
+| **Evolution** | Whether the listener wanders while playing, and how fast |
+
+The four layer buttons flash when a layer plays; click one to mute it.
+
+### Mixer
+
+Each layer has a collapsible strip. A collapsed strip shows badges for its
+active waveform, sweep or effect, and a dot if it differs from the default.
+
+- **Synth** (Melody only): **Waveform** — Auto (sine or triangle, chosen by
+  Structure), Sawtooth, Square, Pulse or Supersaw — and a per-note **Filter
+  envelope** with a **Decay** from short pluck to slow swell.
+- **Filter**: low-, high- or band-pass, 12 or 24 dB/oct, **Cutoff**,
+  **Resonance** (Smooth → Squelchy) and a **Sweep** synced to the tempo
+  (4 bars down to ⅛ notes) with a **Depth** of up to ±3 octaves.
+- **Effect**: one character effect — chorus, phaser, distortion, bitcrusher or
+  auto-filter — with an **Amount**.
+- **Level**: volume (relative to what Structure sets), pan, and **sends** to a
+  shared reverb and a shared delay.
+
+### Recording and MIDI
+
+**Record** captures what you hear (and starts playback if needed). Each take
+appears with a player and three downloads:
+
+- **WAV** — uncompressed, opens in any audio editor.
+- **.webm / .ogg** — the browser's compressed recording, much smaller.
+- **MIDI** — the notes themselves, one track per part (Bass, Melody,
+  Percussion, Drone, Grains) with General MIDI instruments; percussion is on
+  the drum channel as kick, snare and closed hat. Notes sit on the app's beat
+  grid starting at a bar line, with a tempo map, so they line up in a DAW.
+
+Stopping playback also ends a recording. Takes last for the session only —
+download the ones you want to keep.
+
+### Saved gardens and share links
+
+**Save** stores the current garden — fractal, view, colour scheme, listener
+position, musical settings, mixer and melody voice — in this browser, with a
+thumbnail. Click one to load it. **🔗** or **Copy link to this garden** copies a
+link that opens the app with exactly that setup on any device. Master volume
+and layer mutes are left out: they're listening preferences, not part of the
+piece.
+
+## How it works
+
+### The maths
+
+The logistic map `x → r·x·(1−x)` is iterated with `r` alternating between two
+values, *a* and *b*, following the A/B sequence. The **Lyapunov exponent**
+`λ = average of ln|r·(1−2x)|` measures whether nearby orbits converge (λ < 0,
+stable) or diverge (λ > 0, chaotic). Colouring every (*a*, *b*) point by λ
+gives the fractal.
+
+The same calculation exists twice: as a WebGL fragment shader that colours each
+pixel, and in TypeScript (`src/engine/lyapunov.ts`) for the audio engine. They
+are kept in step so the sound always matches the picture.
+
+### From maths to music
+
+The engine runs a sixteenth-note loop. At the listener's position it keeps two
+running orbits (one for rhythm, one for melody), the exponent λ, and, in stable
+regions, the **attractor cycle** — the repeating set of values the orbit
+settles into.
+
+| Layer | Source |
+| --- | --- |
+| **Bass** | Loops the attractor cycle, mapped to scale degrees, so stable regions produce repeating bass lines on their own. In chaotic regions there is no cycle, so it holds the root |
+| **Melody** | Each note comes from the melody orbit's value. Structure limits leaps and pulls notes toward chord tones above the bass; Chaos widens leaps a little |
+| **Percussion** | Fires when the rhythm orbit crosses thresholds: rising through 0.5 → kick, big jumps → snare, rising through 0.8 → hat. In Melodic mode hits wait for their slot on the beat; in Free-form they fall loosely |
+| **Texture** | A detuned drone whose filter opens and spreads as λ rises, pink-noise wind that fades in with chaos, and a cloud of high grains whose density follows chaos |
+| **Evolution** | The listener's walk (see below) — the music develops as it moves |
+
+When the listener moves, the orbits keep their current value and simply take
+on the new *a* and *b*, so the music morphs instead of restarting.
+
+### The wandering listener
+
+Each step (about 12 a second) samples nine candidate points in an arc ahead
+of the listener and picks the one whose λ is closest to a target set by Chaos,
+with a penalty for sharp turns and some randomness so it meanders. If every
+candidate is off-screen it turns around.
+
+### Audio signal path
+
+```
+each layer's instruments
+  → strip: character effect → filter (+ tempo-synced sweep) → pan → fader → mute ─┬→ master
+                                                                                   ├→ reverb send ┐
+                                                                                   └→ delay send ─┤
+shared reverb / delay (delay also feeds the reverb) ───────────────────────────────────→ master ┘
+master volume → limiter → soft clipper → speakers and recorder
+```
+
+## Design decisions
+
+- **WebGL for the fractal.** Each pixel needs hundreds of iterations; the GPU
+  redraws instantly as you pan, zoom or edit, where the CPU couldn't keep up.
+- **One wandering listener, not the whole image.** Tying sound to a single
+  point makes the link between what you see and hear obvious, and moving it
+  gives the piece a natural sense of development. Chaos steers *where* it goes
+  rather than adding randomness to the sound.
+- **Structure spans both ambient and rhythmic music**, rather than the app
+  committing to one style.
+- **Shared reverb and delay with per-strip sends**, as on a mixing desk: more
+  cohesive than four separate reverbs and far cheaper to run.
+- **Your mix sits on top of Structure.** Structure still moves the piece from
+  washy to dry; mixer settings adjust the balance relative to that.
+- **Mutes use their own gain stage.** Muting by setting a volume to −∞ was
+  silently undone when Structure ramped that volume (see history).
+- **Filter sweeps move the filter's detune in cents**, so they sweep evenly in
+  pitch rather than spending most of their time at high frequencies, and their
+  rate is computed from the tempo so they stay in time.
+- **The melody voice has a filter per note** (each voice is a filtered synth),
+  which is what makes the per-note filter envelope possible. Brighter waveforms
+  are level-matched to the default so switching doesn't jump in volume.
+- **A limiter plus a soft clipper on the master** contain spikes from high
+  resonance and distortion — measured at −1.6 dBFS with the input overdriven
+  by about 26 dB — while leaving normal levels unchanged.
+- **MIDI positions come from the transport's beat clock**, not wall-clock
+  time, so notes land on the grid even across tempo changes; files start at a
+  bar line so bars align in a DAW. The drone is continuous, so MIDI represents
+  it as a held root and fifth each bar.
+- **WAV is decoded from the browser's compressed recording** using the
+  browser's own MediaRecorder, which is simple and reliable; see limitations.
+- **Saved gardens and links are validated on load.** Missing or out-of-range
+  values fall back to defaults or are clamped, so a hand-edited or old link
+  can't break the app, and gardens saved before a feature existed still load.
+- **Share links live in the URL hash** and are removed from the address bar
+  after loading, so the address doesn't go stale as you change things.
+- **The maths, MIDI writer, WAV encoder, snapshot format and mix settings are
+  plain TypeScript with no audio dependencies**, so they're unit-tested
+  directly.
+
+## Project history
+
+1. **Chaotic Garden** — live WebGL fractal with pan/zoom and controls, the
+   wandering listener, the four-layer Tone.js engine, and the Chaos, Tempo and
+   Structure controls. GitHub Pages deployment.
+2. **Audio recording** — record the master output; save as WAV or compressed.
+3. **Saved gardens and share links** — browser storage with thumbnails, and
+   links that encode a whole garden.
+4. **MIDI export** — every take also captures its notes as a multi-track MIDI
+   file with a tempo map.
+5. **Per-layer mixer** — volume, pan, reverb and delay sends, tone and a
+   character effect per layer. Fixed two mute bugs: muting Percussion or
+   Texture was undone by Structure's volume ramps, and the grains bypassed the
+   Texture layer entirely.
+6. **Resonant filters and melody synth** — the tone control became a full
+   resonant filter with a tempo-synced sweep on every strip; the melody gained
+   waveforms and a per-note filter envelope; the master gained a limiter and
+   soft clipper.
+
+## Known limitations
+
+- **The sound balance hasn't been tuned by ear.** Levels were set from
+  measurements of recordings; layer balance and default sends may want
+  adjusting after listening.
+- **WAV exports of extreme mixes can clip.** WAV is decoded from the browser's
+  compressed recording, and lossy compression overshoots on deliberately
+  maxed-out, heavily distorted material. Normal mixes are unaffected, and
+  live output is protected. Capturing uncompressed audio directly would fix it.
+- **Saved gardens are per browser.** They live in local storage, so clearing
+  site data removes them; use share links to move gardens between devices.
+- **Zoom has a floor** of about 0.00001 in *a* and *b*, where the GPU's 32-bit
+  floats run out of precision.
+- **WebGL2 is required** for the fractal.
+- Tone.js logs one harmless timing warning the first time Supersaw plays,
+  while it sets up the extra oscillators.
 
 ## Development
 
 ```bash
 npm install
 npm run dev     # http://localhost:5173/lyrepunov/
-npm test        # engine unit tests
-npm run build
+npm test        # unit tests (Vitest)
+npm run build   # type-check and production build into dist/
+npm run preview # serve the production build
 ```
 
-## Layout
+Tests cover the Lyapunov maths and listener, the WAV encoder, the MIDI writer
+(read back by a small parser), mix and snapshot validation, and storage.
+Behaviour that needs a real browser and audio — rendering, recording, effects,
+routing — has been checked by driving headless Firefox and measuring the
+recorded audio.
 
-- `src/engine/` — Lyapunov maths and the wandering listener (pure TypeScript, tested)
-- `src/render/` — WebGL2 fractal shader and the interactive canvas
-- `src/audio/` — Chaotic Garden sonification (Tone.js)
-- `src/ui/` — React controls
+## Project layout
 
-Pushes to `main` deploy to GitHub Pages via `.github/workflows/deploy.yml`.
+```
+src/
+  engine/
+    lyapunov.ts        Sequence parsing, Lyapunov exponent, attractor cycles, running orbits
+    listener.ts        The wandering listener's walk
+  render/
+    fractalRenderer.ts WebGL2 shader (same maths as lyapunov.ts)
+    FractalCanvas.tsx  Canvas with pan, zoom, listener marker and trail
+    colorSchemes.ts    Colour schemes
+    thumbnail.ts       Thumbnails for saved gardens
+  audio/
+    garden.ts          The Chaotic Garden engine: instruments, sequencing, routing
+    channel.ts         One mixer strip: effect, filter and sweep, pan, fader, sends
+    mix.ts             Mixer and melody-voice settings, defaults, validation
+    scales.ts          Scales and note mapping
+    recording.ts       Audio recording and WAV conversion
+    wav.ts             WAV encoder
+    midi.ts            MIDI file writer
+    midiCapture.ts     Captures played notes as MIDI
+  presets/
+    snapshot.ts        The saved-garden format, share-link encoding, validation
+    storage.ts         Browser storage for saved gardens
+  ui/                  React panels: controls, activity lights, mixer, recorder, saved gardens
+  App.tsx              Wires the fractal, listener, engine and panels together
+```
+
+## Deployment
+
+Every push to `main` runs `.github/workflows/deploy.yml`: install, test, build,
+and publish `dist/` to GitHub Pages. The repository's **Settings → Pages →
+Source** must be set to **GitHub Actions**. The Vite `base` is `/lyrepunov/` to
+match the Pages URL.

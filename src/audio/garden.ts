@@ -60,6 +60,9 @@ const APPLY_INTERVAL_MS = 40;
 // arriving late or the audio thread running dry.
 const LATENCY_HINT = "playback";
 const LOOK_AHEAD_S = 0.2;
+// Reverb tail length. A convolution reverb costs roughly in proportion to its length, and it is
+// the largest steady load on the audio thread, so this is shorter than the 7 s it started at.
+const REVERB_DECAY_S = 4.5;
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -72,9 +75,9 @@ const WAVE_OSCILLATOR = {
   Sawtooth: { type: "sawtooth" },
   Square: { type: "square" },
   Pulse: { type: "pulse", width: 0.2 },
-  Supersaw: { type: "fatsawtooth", count: 5, spread: 35 },
+  Supersaw: { type: "fatsawtooth", count: 3, spread: 35 },
 } as const;
-const WAVE_TRIM_DB: Record<Waveform, number> = { Auto: 0, Sawtooth: -1, Square: -5.5, Pulse: -3.5, Supersaw: 3 };
+const WAVE_TRIM_DB: Record<Waveform, number> = { Auto: 0, Sawtooth: -1, Square: -5.5, Pulse: -3.5, Supersaw: 4 };
 
 export class ChaoticGarden {
   /** performance.now() of each layer's latest note, for the UI activity lights. */
@@ -109,7 +112,7 @@ export class ChaoticGarden {
   private melody!: Tone.PolySynth<Tone.MonoSynth>;
   private kick!: Tone.MembraneSynth;
   private snare!: Tone.NoiseSynth;
-  private hat!: Tone.MetalSynth;
+  private hat!: Tone.NoiseSynth;
   private drone!: Tone.FatOscillator;
   private droneFifth!: Tone.FatOscillator;
   private droneFilter!: Tone.Filter;
@@ -192,7 +195,7 @@ export class ChaoticGarden {
 
     // Shared effects, fed by each channel's sends. The delay's echoes also get some reverb.
     this.reverbReturn = new Tone.Gain(1).connect(this.master);
-    const reverb = new Tone.Reverb({ decay: 7, wet: 1 }).connect(this.reverbReturn);
+    const reverb = new Tone.Reverb({ decay: REVERB_DECAY_S, wet: 1 }).connect(this.reverbReturn);
     const delay = new Tone.FeedbackDelay({ delayTime: "8n.", feedback: 0.35, wet: 1 }).connect(this.master);
     delay.connect(new Tone.Gain(0.3).connect(reverb));
 
@@ -225,14 +228,15 @@ export class ChaoticGarden {
     this.snare = new Tone.NoiseSynth({ noise: { type: "white" }, envelope: { attack: 0.001, decay: 0.14, sustain: 0 } }).connect(
       this.channels.percussion.input,
     );
-    this.hat = new Tone.MetalSynth({
-      envelope: { attack: 0.001, decay: 0.05, release: 0.01 },
-      harmonicity: 5.1,
-      modulationIndex: 32,
-      resonance: 5000,
-      octaves: 1.5,
-      volume: -16,
-    }).connect(this.channels.percussion.input);
+    // A closed hat as a short burst of high-passed noise. It was a MetalSynth (six FM oscillator
+    // pairs per hit), which alone took about as much audio CPU as everything else together. The
+    // volume matches the old hat's level, measured.
+    const hatFilter = new Tone.Filter({ type: "highpass", frequency: 7000, Q: 0.5 }).connect(this.channels.percussion.input);
+    this.hat = new Tone.NoiseSynth({
+      noise: { type: "white" },
+      envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.01 },
+      volume: -5,
+    }).connect(hatFilter);
 
     this.droneGain = new Tone.Gain(0.25).connect(this.channels.texture.input);
     this.droneFilter = new Tone.Filter({ type: "lowpass", frequency: 400, Q: 1 }).connect(this.droneGain);
@@ -391,7 +395,7 @@ export class ChaoticGarden {
     }
     if (this.pending.hat) {
       const velocity = 0.3 + Math.random() * 0.3;
-      this.hat.triggerAttackRelease(400, "32n", time + jitter, velocity);
+      this.hat.triggerAttackRelease("32n", time + jitter, velocity);
       this.emit("percussion", "drums", CLOSED_HAT, time + jitter, sixteenth / 2, velocity);
       this.pending.hat = false;
       hit = true;

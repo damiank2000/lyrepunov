@@ -207,6 +207,24 @@ master volume → limiter → soft clipper → speakers
   0.1 s). The cost is a little control latency; the benefit is that a stall on
   the main thread (painting, a slider drag, a busy phone) doesn't make notes
   late or starve the audio thread, which is heard as cracks and stutter.
+- **A closed hat is filtered noise, not a MetalSynth.** Measuring the audio
+  thread (rendering the garden offline and timing it against real time) showed
+  the hat voice, six FM oscillator pairs per hit, cost about as much CPU as the
+  rest of the piece put together. A burst of high-passed white noise has the
+  same brightness and, with its volume set by measurement, the same level, for
+  a fraction of the cost.
+- **The reverb tail is 4.5 s, not 7 s.** The convolution reverb is the largest
+  steady load on the audio thread (it works even when nothing is playing), and
+  its cost grows with its length. Measured: 7 s about 0.20 of a core, 5 s 0.15,
+  3.5 s 0.11, so 4.5 s costs about two thirds of before while keeping the washy
+  character. The level wasn't retuned for the shorter tail, so check it by ear.
+  Algorithmic reverbs were measured too: Freeverb cost no less than a 3.5 s
+  convolution, and JCReverb was cheaper (about 0.06) but is a different kind of
+  reverb that hasn't been listened to.
+- **Supersaw uses three saws, not five.** It was the most expensive melody
+  voice by far (about 0.24 of a CPU core on top of the rest). Three saws with a
+  4 dB trim measure at the same level and cost far less, but sound slightly
+  less thick.
 - **The fractal redraws once per frame, and hovering is free.** Pan, zoom and
   Detail changes are coalesced into one shader pass per frame, and pointer
   move listeners exist only while a button is held. The layer lights only
@@ -267,6 +285,17 @@ master volume → limiter → soft clipper → speakers
     decisions). In headless Edge the main thread was busy 29% → 20% of the time
     while wandering, and JavaScript time during a resonance drag fell from
     31% to 13%.
+11. **Audio CPU diet** — crackling remained on a busy PC and was worse on a
+    phone, which means the audio thread itself was short of CPU, not the main
+    thread. The garden was rendered offline in the browser and timed against
+    real time, then taken apart piece by piece. It came to about 0.9 of a CPU
+    core: the hi-hat voice alone was about 0.3, the reverb about 0.2 (even
+    idle), the melody about 0.15 (Supersaw: another 0.24) and the kick 0.05;
+    the delay, filters, effects, clipper and limiter were small. Replacing the
+    hat, shortening the reverb and slimming the Supersaw cut the total by about
+    40% (50% with Supersaw) with the overall level unchanged. Offline timings
+    overstate the reverb (live playback moves its long tail to a background
+    thread) but compare fairly between variants.
 
 ## Known limitations
 
@@ -283,9 +312,11 @@ master volume → limiter → soft clipper → speakers
 - **The cracks-and-stutter fix is measured on a desktop only.** The savings
   above come from headless Edge on a PC; it hasn't been confirmed by ear on a
   phone. The larger audio buffer showed no change there (Windows reports 10 ms
-  either way), so any effect would be on Android. If stutter persists with
-  many layers and effects on, reducing the melody's polyphony (12 voices) is
-  the next thing to try.
+  either way), so any effect would be on Android. The audio is still fairly
+  heavy (about half a CPU core in the offline measurement); the reverb, the
+  melody voices and 24 dB filters are what remains, so a phone that still
+  stutters needs a lighter reverb or fewer voices, probably as a "light"
+  quality setting.
 - **Zoom has a floor** of about 0.00001 in *a* and *b*, where the GPU's 32-bit
   floats run out of precision.
 - **WebGL2 is required** for the fractal.

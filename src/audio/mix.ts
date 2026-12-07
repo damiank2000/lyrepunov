@@ -39,6 +39,7 @@ export type Waveform = (typeof WAVEFORMS)[number];
 /** The melody synth's sound. "Auto" keeps the Structure-driven sine/triangle. */
 export interface MelodyVoice {
   waveform: Waveform;
+  octave: number; // whole octaves, -2..+2, added to the melody's home octave
   envAmount: number; // 0..1, per-note filter envelope (0 = filter fully open)
   envDecay: number; // 0..1, short pluck .. slow swell
   // Volume envelope (ADSR). Attack, decay and release are relative to the times Structure sets:
@@ -76,7 +77,9 @@ export const DEFAULT_MIX: Mix = {
   texture: { ...flat, reverb: 0.8, delay: 0.15 },
 };
 
-export const DEFAULT_MELODY_VOICE: MelodyVoice = { waveform: "Auto", envAmount: 0, envDecay: 0.35, attack: 0, decay: 0, sustain: 0.3, release: 0 };
+export const OCTAVE_RANGE = [-2, 2] as const;
+
+export const DEFAULT_MELODY_VOICE: MelodyVoice = { waveform: "Auto", octave: 0, envAmount: 0, envDecay: 0.35, attack: 0, decay: 0, sustain: 0.3, release: 0 };
 
 /** The widest the attack and release sliders scale Structure's times: ¼× at -1, 4× at +1. */
 export const ENVELOPE_SCALE_RANGE = 4;
@@ -165,6 +168,7 @@ export function sanitizeMelodyVoice(data: unknown): MelodyVoice {
   return {
     // Supersaw was removed (it was the most expensive voice); gardens that used it get the nearest, Sawtooth
     waveform: o.waveform === "Supersaw" ? "Sawtooth" : oneOf(WAVEFORMS, o.waveform, d.waveform),
+    octave: Math.round(num(o.octave, OCTAVE_RANGE[0], OCTAVE_RANGE[1], d.octave)),
     envAmount: num(o.envAmount, 0, 1, d.envAmount),
     envDecay: num(o.envDecay, 0, 1, d.envDecay),
     attack: num(o.attack, -1, 1, d.attack),

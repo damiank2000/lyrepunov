@@ -2,7 +2,7 @@ import * as Tone from "tone";
 import { attractorCycle, lyapunov, Orbit, type Point, type Sequence } from "../engine/lyapunov";
 import { Channel } from "./channel";
 import { LAYERS, melodyEnvelope, type Layer, type MelodyVoice, type Mix, type Waveform } from "./mix";
-import { degreeToMidi, SCALES, type ScaleName } from "./scales";
+import { degreeToMidi, melodyMidi, SCALES, type ScaleName } from "./scales";
 
 export { LAYERS, type Layer };
 
@@ -358,7 +358,7 @@ export class ChaoticGarden {
         const maxLeap = Math.round(lerp(8, 2, s) + chaos * 3);
         const leap = Math.max(-maxLeap, Math.min(maxLeap, target - this.melodyDegree));
         this.melodyDegree = Math.max(0, Math.min(scale.length * 3, this.melodyDegree + leap));
-        const note = degreeToMidi(this.melodyDegree, scale, root, 4);
+        const note = melodyMidi(this.melodyDegree, scale, root, this.settings.melodyVoice.octave);
         const jitter = Math.random() * 0.5 * sixteenth * (1 - s);
         const accent = step % 16 === 0 ? 1 : 0.75;
         const length = sixteenth * melodyEvery * lerp(2.5, 0.9, s);

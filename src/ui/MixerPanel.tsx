@@ -8,6 +8,7 @@ import {
   LAYERS,
   LFO_RATES,
   NEUTRAL_CUTOFF,
+  OCTAVE_RANGE,
   SLOPES,
   WAVEFORMS,
   type ChannelMix,
@@ -28,6 +29,7 @@ const FILTER_LABELS: Record<FilterType, string> = { lowpass: "Low-pass", highpas
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 /** An envelope time scale: 0 is "as Structure sets it", otherwise a multiple of it. */
+const formatOctave = (v: number) => (v === 0 ? "Default" : `${v > 0 ? "+" : "−"}${Math.abs(v)} ${Math.abs(v) === 1 ? "octave" : "octaves"}`);
 const formatScale = (v: number) => (Math.abs(v) < 0.005 ? "Auto" : `×${Math.pow(ENVELOPE_SCALE_RANGE, v).toFixed(2)}`);
 const formatPan = (v: number) => (Math.abs(v) < 0.005 ? "Centre" : `${Math.round(Math.abs(v) * 100)}% ${v < 0 ? "L" : "R"}`);
 const formatHz = (cutoff: number) => {
@@ -71,6 +73,7 @@ export function MixerPanel({ mix, melodyVoice, onChange, onMelodyVoiceChange, st
               <span className="strip-name">{LABELS[layer]}</span>
               <span className="strip-summary">
                 {isMelody && melodyVoice.waveform !== "Auto" && <span className="strip-fx">{melodyVoice.waveform}</span>}
+                {isMelody && melodyVoice.octave !== 0 && <span className="strip-fx">{`Octave ${melodyVoice.octave > 0 ? "+" : "−"}${Math.abs(melodyVoice.octave)}`}</span>}
                 {isMelody && (melodyVoice.attack !== 0 || melodyVoice.decay !== 0 || melodyVoice.sustain !== DEFAULT_MELODY_VOICE.sustain || melodyVoice.release !== 0) && (
                   <span className="strip-fx">Envelope</span>
                 )}
@@ -88,6 +91,17 @@ export function MixerPanel({ mix, melodyVoice, onChange, onMelodyVoiceChange, st
                     value={melodyVoice.waveform}
                     options={WAVEFORMS.map((w) => ({ value: w as Waveform, label: w === "Auto" ? "Auto (set by Structure)" : w }))}
                     onChange={(waveform) => setVoice({ waveform })}
+                  />
+                  <Slider
+                    label="Octave"
+                    value={melodyVoice.octave}
+                    min={OCTAVE_RANGE[0]}
+                    max={OCTAVE_RANGE[1]}
+                    step={1}
+                    format={formatOctave}
+                    ends={["Lower", "Higher"]}
+                    hint="Moves the whole melody up or down in whole octaves"
+                    onChange={(octave) => setVoice({ octave })}
                   />
                   <Slider
                     label="Filter envelope"

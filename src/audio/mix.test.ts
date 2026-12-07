@@ -66,8 +66,9 @@ describe("sanitizeMix", () => {
 describe("sanitizeMelodyVoice", () => {
   it("defaults, keeps valid values and rejects unknown waveforms", () => {
     expect(sanitizeMelodyVoice(undefined)).toEqual(DEFAULT_MELODY_VOICE);
-    expect(sanitizeMelodyVoice({ waveform: "Pulse", envAmount: 0.6, envDecay: 3, attack: 0.5, decay: 0.25, sustain: 0.8, release: -0.25 })).toEqual({
+    expect(sanitizeMelodyVoice({ waveform: "Pulse", octave: -1, envAmount: 0.6, envDecay: 3, attack: 0.5, decay: 0.25, sustain: 0.8, release: -0.25 })).toEqual({
       waveform: "Pulse",
+      octave: -1,
       envAmount: 0.6,
       envDecay: 1,
       attack: 0.5,
@@ -84,6 +85,15 @@ describe("sanitizeMelodyVoice", () => {
     expect(old.decay).toBe(0);
     expect(old.release).toBe(0);
     expect(old.sustain).toBe(0.3); // the level the melody always used
+  });
+
+  it("defaults the octave and keeps it a whole number from -2 to +2", () => {
+    expect(sanitizeMelodyVoice({ waveform: "Square" }).octave).toBe(0); // gardens saved before it existed
+    expect(sanitizeMelodyVoice({ octave: 1 }).octave).toBe(1);
+    expect(sanitizeMelodyVoice({ octave: -1.6 }).octave).toBe(-2);
+    expect(sanitizeMelodyVoice({ octave: 7 }).octave).toBe(2);
+    expect(sanitizeMelodyVoice({ octave: -7 }).octave).toBe(-2);
+    expect(sanitizeMelodyVoice({ octave: "high" }).octave).toBe(0);
   });
 
   it("clamps out-of-range envelope settings", () => {

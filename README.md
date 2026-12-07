@@ -62,8 +62,10 @@ Each layer has a collapsible strip. A collapsed strip shows badges for its
 active waveform, sweep or effect, and a dot if it differs from the default.
 
 - **Synth** (Melody only): **Waveform** — Auto (sine or triangle, chosen by
-  Structure), Sawtooth, Square or Pulse — and a per-note **Filter envelope**
-  with a **Filter decay** from short pluck to slow swell.
+  Structure), Sawtooth, Square or Pulse; **Octave**, which moves the whole
+  melody up or down by up to two octaves (it follows in the MIDI export); and a
+  per-note **Filter envelope** with a **Filter decay** from short pluck to
+  slow swell.
 - **Volume envelope** (Melody only): a classic ADSR with a curve showing the
   resulting shape and times. **Attack**, **Decay** and **Release** are
   relative to Structure: the centre ("Auto") keeps the times Structure sets
@@ -246,6 +248,14 @@ master volume → limiter → soft clipper → speakers
   attack and a 3 s release both stay visible, and the filter envelope's
   slider was renamed "Filter decay" so it isn't mistaken for the volume
   envelope's Decay.
+- **Octave shifts only the final pitch.** The melody still chooses scale
+  degrees, leaps and chord tones exactly as before, and the octave is added
+  when a degree becomes a note, so the tune is the same one transposed (checked:
+  the same notes at every setting, 12 semitones apart) and it costs no CPU. The
+  melody spans three octaves above its base, so the highest settings would pass
+  MIDI's limit of 127 (and the top of what a speaker or the sample rate can
+  reproduce); notes above C8 (note 108) fold down an octave instead, which only
+  happens near the top of the range at the highest setting.
 - **The fractal redraws once per frame, and hovering is free.** Pan, zoom and
   Detail changes are coalesced into one shader pass per frame, and pointer
   move listeners exist only while a button is held. The layer lights only
@@ -332,6 +342,9 @@ master volume → limiter → soft clipper → speakers
     gradually from −29 dB to the sustain level over about half a second where
     ×¼ was there within 50 ms. Gardens saved before sustain and decay existed
     load with the old fixed values.
+14. **Melody octave** — a −2 to +2 octave setting for the melody. Checked
+    through the real garden by capturing every note: the same 28-note tune at
+    each setting, exactly 12 semitones apart, none above the ceiling.
 
 ## Known limitations
 
@@ -367,7 +380,7 @@ npm run build   # type-check and production build into dist/
 npm run preview # serve the production build
 ```
 
-Tests cover the Lyapunov maths and listener, the WAV writer, the MIDI writer
+Tests cover the Lyapunov maths and listener, the melody pitch mapping, the WAV writer, the MIDI writer
 (read back by a small parser), mix and snapshot validation, storage, and
 export/import.
 Behaviour that needs a real browser and audio — rendering, recording, effects,

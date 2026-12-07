@@ -21,3 +21,19 @@ export function degreeToMidi(degree: number, scale: number[], root: number, octa
   const idx = ((degree % len) + len) % len;
   return 12 * (octave + 1 + oct) + root + scale[idx];
 }
+
+/** The melody's home octave; the voice's octave setting shifts it. */
+export const MELODY_BASE_OCTAVE = 4;
+/**
+ * The highest note the melody plays (C8). The melody spans three octaves above its base, so a high octave
+ * setting would otherwise pass MIDI's limit of 127 and the top of what the speakers and sample rate can
+ * reproduce; notes above this fold down an octave instead.
+ */
+export const MELODY_CEILING = 108;
+
+/** MIDI note for a melody scale degree, shifted by `octaveShift` octaves and kept at or below the ceiling. */
+export function melodyMidi(degree: number, scale: number[], root: number, octaveShift: number): number {
+  let note = degreeToMidi(degree, scale, root, MELODY_BASE_OCTAVE + octaveShift);
+  while (note > MELODY_CEILING) note -= 12;
+  return note;
+}

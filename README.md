@@ -62,12 +62,15 @@ Each layer has a collapsible strip. A collapsed strip shows badges for its
 active waveform, sweep or effect, and a dot if it differs from the default.
 
 - **Synth** (Melody only): **Waveform** — Auto (sine or triangle, chosen by
-  Structure), Sawtooth, Square or Pulse; **Attack** and **Release**, the
-  volume envelope of each note; and a per-note **Filter envelope** with a
-  **Decay** from short pluck to slow swell. Attack and Release are relative to
-  Structure: the centre ("Auto") keeps the times Structure sets, and the ends
-  scale them to ¼× or 4× (so a note can fade in softer or snap in, and ring on
-  longer or stop short). Release is capped at 3 s.
+  Structure), Sawtooth, Square or Pulse — and a per-note **Filter envelope**
+  with a **Filter decay** from short pluck to slow swell.
+- **Volume envelope** (Melody only): a classic ADSR with a curve showing the
+  resulting shape and times. **Attack**, **Decay** and **Release** are
+  relative to Structure: the centre ("Auto") keeps the times Structure sets
+  (decay: a fixed 0.2 s), and the ends scale them to ¼× or 4×. **Sustain** is
+  the level a note holds, from 0% (a pluck that dies away as soon as it peaks)
+  to 100% (held at full level); its default, 30%, is what the melody always
+  used, so 100% is about 10 dB louder. Release is capped at 3 s.
 - **Filter**: low-, high- or band-pass, 12 or 24 dB/oct, **Cutoff**,
   **Resonance** (Smooth → Squelchy) and a **Sweep** synced to the tempo
   (4 bars down to ⅛ notes) with a **Depth** of up to ±3 octaves.
@@ -231,12 +234,18 @@ master volume → limiter → soft clipper → speakers
   project where audio CPU on a phone is the limiting factor. Saved gardens and
   links that used it load with Sawtooth, its nearest and much cheaper
   neighbour.
-- **Attack and Release scale Structure's envelope times rather than replacing
-  them.** Consistent with "your mix sits on top of Structure": the centre
-  position is exactly the old behaviour (so older gardens sound the same), and
-  Structure still moves the piece from washy to tight. The release cap exists
-  because a longer release keeps each note's voice running, and every voice
-  costs CPU (about 0.02 of a core each; the melody can hold up to 12).
+- **The volume envelope scales Structure's times rather than replacing them.**
+  Consistent with "your mix sits on top of Structure": the centre position of
+  Attack, Decay and Release is exactly the old behaviour (so older gardens
+  sound the same), and Structure still moves the piece from washy to tight.
+  Sustain is a level, not a time, so it is absolute; its default is the 30%
+  the melody always had. The release cap exists because a longer release keeps
+  each note's voice running, and every voice costs CPU (about 0.02 of a core
+  each; the melody can hold up to 12). Sustain and decay don't add voices. The
+  curve draws each stage's width from the square root of its time, so a 10 ms
+  attack and a 3 s release both stay visible, and the filter envelope's
+  slider was renamed "Filter decay" so it isn't mistaken for the volume
+  envelope's Decay.
 - **The fractal redraws once per frame, and hovering is free.** Pan, zoom and
   Detail changes are coalesced into one shader pass per frame, and pointer
   move listeners exist only while a button is held. The layer lights only
@@ -316,6 +325,13 @@ master volume → limiter → soft clipper → speakers
     minimum, centre and maximum in Free-form). Supersaw was removed for its CPU
     cost; old gardens that used it load as Sawtooth, and the one-off Tone.js
     warning it caused is gone with it.
+13. **Full ADSR** — Decay and Sustain joined Attack and Release, with a curve of
+    the envelope above the sliders. Checked through the real garden with one
+    note: sustain 0% went silent 0.2 s after the note began, sustain 100% held
+    10.4 dB above the default (exactly 1.0 against 0.3), and decay ×4 fell
+    gradually from −29 dB to the sustain level over about half a second where
+    ×¼ was there within 50 ms. Gardens saved before sustain and decay existed
+    load with the old fixed values.
 
 ## Known limitations
 
@@ -383,7 +399,7 @@ src/
   presets/
     snapshot.ts        The saved-garden format, share-link encoding, validation
     storage.ts         Browser storage, export and import for saved gardens
-  ui/                  React panels: controls, layer rows, mixer, recorder, saved gardens
+  ui/                  React panels: controls, layer rows, mixer, envelope graph, recorder, saved gardens
   App.tsx              Wires the fractal, listener, engine and panels together
 ```
 

@@ -309,6 +309,7 @@ export function App() {
           <MixerPanel
             mix={settings.mix}
             melodyVoice={settings.melodyVoice}
+            structure={settings.structure}
             onChange={(mix) => updateSettings({ mix })}
             onMelodyVoiceChange={(melodyVoice) => updateSettings({ melodyVoice })}
           />

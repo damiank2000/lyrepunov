@@ -20,6 +20,7 @@ import {
   type Slope,
   type Waveform,
 } from "../audio/mix";
+import { EnvelopeGraph } from "./EnvelopeGraph";
 import { Select, Slider } from "./controls";
 
 const LABELS: Record<Layer, string> = { bass: "Bass", melody: "Melody", percussion: "Percussion", texture: "Texture" };
@@ -44,10 +45,12 @@ interface Props {
   melodyVoice: MelodyVoice;
   onChange: (mix: Mix) => void;
   onMelodyVoiceChange: (voice: MelodyVoice) => void;
+  /** Structure (0..1), which sets the base attack and release times the envelope scales. */
+  structure: number;
 }
 
 /** One collapsible strip per layer: synth (melody), filter, effect and level. */
-export function MixerPanel({ mix, melodyVoice, onChange, onMelodyVoiceChange }: Props) {
+export function MixerPanel({ mix, melodyVoice, onChange, onMelodyVoiceChange, structure }: Props) {
   const set = (layer: Layer, patch: Partial<ChannelMix>) => onChange({ ...mix, [layer]: { ...mix[layer], ...patch } });
   const setVoice = (patch: Partial<MelodyVoice>) => onMelodyVoiceChange({ ...melodyVoice, ...patch });
 
@@ -68,7 +71,9 @@ export function MixerPanel({ mix, melodyVoice, onChange, onMelodyVoiceChange }: 
               <span className="strip-name">{LABELS[layer]}</span>
               <span className="strip-summary">
                 {isMelody && melodyVoice.waveform !== "Auto" && <span className="strip-fx">{melodyVoice.waveform}</span>}
-                {isMelody && (melodyVoice.attack !== 0 || melodyVoice.release !== 0) && <span className="strip-fx">Envelope</span>}
+                {isMelody && (melodyVoice.attack !== 0 || melodyVoice.decay !== 0 || melodyVoice.sustain !== DEFAULT_MELODY_VOICE.sustain || melodyVoice.release !== 0) && (
+                  <span className="strip-fx">Envelope</span>
+                )}
                 {c.lfoRate !== "Off" && <span className="strip-fx">Sweep</span>}
                 {c.character !== "None" && <span className="strip-fx">{c.character}</span>}
                 {changed && <span className="strip-changed" title="Changed from default" />}
@@ -85,6 +90,35 @@ export function MixerPanel({ mix, melodyVoice, onChange, onMelodyVoiceChange }: 
                     onChange={(waveform) => setVoice({ waveform })}
                   />
                   <Slider
+                    label="Filter envelope"
+                    value={melodyVoice.envAmount}
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    format={(v) => (v === 0 ? "Off" : pct(v))}
+                    hint="Each note opens and closes its own filter"
+                    onChange={(envAmount) => setVoice({ envAmount })}
+                  />
+                  {melodyVoice.envAmount > 0 && (
+                    <Slider
+                      label="Filter decay"
+                      value={melodyVoice.envDecay}
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      format={(v) => `${Math.round(50 * Math.pow(30, v))} ms`}
+                      ends={["Pluck", "Swell"]}
+                      onChange={(envDecay) => setVoice({ envDecay })}
+                    />
+                  )}
+                </fieldset>
+              )}
+
+              {isMelody && (
+                <fieldset className="strip-group">
+                  <legend>Volume envelope</legend>
+                  <EnvelopeGraph structure={structure} voice={melodyVoice} />
+                  <Slider
                     label="Attack"
                     value={melodyVoice.attack}
                     min={-1}
@@ -94,6 +128,28 @@ export function MixerPanel({ mix, melodyVoice, onChange, onMelodyVoiceChange }: 
                     ends={["Snappier", "Softer"]}
                     hint="How quickly each note fades in, relative to Structure"
                     onChange={(attack) => setVoice({ attack })}
+                  />
+                  <Slider
+                    label="Decay"
+                    value={melodyVoice.decay}
+                    min={-1}
+                    max={1}
+                    step={0.01}
+                    format={formatScale}
+                    ends={["Quicker", "Slower"]}
+                    hint="How long a note takes to fall from its peak to the sustain level"
+                    onChange={(decay) => setVoice({ decay })}
+                  />
+                  <Slider
+                    label="Sustain"
+                    value={melodyVoice.sustain}
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    format={pct}
+                    ends={["Pluck", "Held"]}
+                    hint="The level a note holds while it lasts"
+                    onChange={(sustain) => setVoice({ sustain })}
                   />
                   <Slider
                     label="Release"
@@ -106,28 +162,6 @@ export function MixerPanel({ mix, melodyVoice, onChange, onMelodyVoiceChange }: 
                     hint="How long each note rings after it ends (capped at 3 s)"
                     onChange={(release) => setVoice({ release })}
                   />
-                  <Slider
-                    label="Filter envelope"
-                    value={melodyVoice.envAmount}
-                    min={0}
-                    max={1}
-                    step={0.01}
-                    format={(v) => (v === 0 ? "Off" : pct(v))}
-                    hint="Each note opens and closes its own filter"
-                    onChange={(envAmount) => setVoice({ envAmount })}
-                  />
-                  {melodyVoice.envAmount > 0 && (
-                    <Slider
-                      label="Envelope decay"
-                      value={melodyVoice.envDecay}
-                      min={0}
-                      max={1}
-                      step={0.01}
-                      format={(v) => `${Math.round(50 * Math.pow(30, v))} ms`}
-                      ends={["Pluck", "Swell"]}
-                      onChange={(envDecay) => setVoice({ envDecay })}
-                    />
-                  )}
                 </fieldset>
               )}
 

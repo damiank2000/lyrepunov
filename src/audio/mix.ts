@@ -41,9 +41,11 @@ export interface MelodyVoice {
   waveform: Waveform;
   envAmount: number; // 0..1, per-note filter envelope (0 = filter fully open)
   envDecay: number; // 0..1, short pluck .. slow swell
-  // Volume envelope, relative to the times Structure sets: -1 .. +1 scales them by ¼× .. 4×
-  // (0 = as Structure sets them), within the limits below
+  // Volume envelope (ADSR). Attack, decay and release are relative to the times Structure sets:
+  // -1 .. +1 scales them by ¼× .. 4× (0 = as Structure sets them), within the limits below.
   attack: number;
+  decay: number;
+  sustain: number; // 0..1, the level held while the note lasts (0 = a pluck)
   release: number;
 }
 
@@ -74,24 +76,30 @@ export const DEFAULT_MIX: Mix = {
   texture: { ...flat, reverb: 0.8, delay: 0.15 },
 };
 
-export const DEFAULT_MELODY_VOICE: MelodyVoice = { waveform: "Auto", envAmount: 0, envDecay: 0.35, attack: 0, release: 0 };
+export const DEFAULT_MELODY_VOICE: MelodyVoice = { waveform: "Auto", envAmount: 0, envDecay: 0.35, attack: 0, decay: 0, sustain: 0.3, release: 0 };
 
 /** The widest the attack and release sliders scale Structure's times: ¼× at -1, 4× at +1. */
 export const ENVELOPE_SCALE_RANGE = 4;
 /** Seconds. Release is capped because a long release keeps every note's voice running, and each costs CPU. */
 export const ATTACK_LIMITS = [0.002, 1.5] as const;
+export const DECAY_LIMITS = [0.02, 1.5] as const;
 export const RELEASE_LIMITS = [0.05, 3] as const;
+/** The decay time at the slider's centre, whatever Structure is set to. */
+export const BASE_DECAY_S = 0.2;
 
 /**
- * The melody's volume envelope times in seconds. Structure sets them (slow and soft in Free-form,
- * quick and tight in Melodic); the voice's attack and release settings scale them.
+ * The melody's volume envelope: times in seconds and the sustain level. Structure sets the attack
+ * and release (slow and soft in Free-form, quick and tight in Melodic); the voice's settings scale
+ * them, scale the fixed decay, and set the sustain level.
  */
-export function melodyEnvelope(structure: number, voice: Pick<MelodyVoice, "attack" | "release">) {
+export function melodyEnvelope(structure: number, voice: Pick<MelodyVoice, "attack" | "decay" | "sustain" | "release">) {
   const s = clamp01(structure);
   const scale = (base: number, amount: number, [min, max]: readonly [number, number]) =>
     Math.min(max, Math.max(min, base * Math.pow(ENVELOPE_SCALE_RANGE, amount)));
   return {
     attack: scale(0.25 + (0.01 - 0.25) * s, voice.attack, ATTACK_LIMITS),
+    decay: scale(BASE_DECAY_S, voice.decay, DECAY_LIMITS),
+    sustain: clamp01(voice.sustain),
     release: scale(2.5 + (0.35 - 2.5) * s, voice.release, RELEASE_LIMITS),
   };
 }
@@ -160,6 +168,8 @@ export function sanitizeMelodyVoice(data: unknown): MelodyVoice {
     envAmount: num(o.envAmount, 0, 1, d.envAmount),
     envDecay: num(o.envDecay, 0, 1, d.envDecay),
     attack: num(o.attack, -1, 1, d.attack),
+    decay: num(o.decay, -1, 1, d.decay),
+    sustain: num(o.sustain, 0, 1, d.sustain),
     release: num(o.release, -1, 1, d.release),
   };
 }

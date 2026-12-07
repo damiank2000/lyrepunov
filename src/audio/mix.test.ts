@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ATTACK_LIMITS,
   cutoffToFrequency,
+  DECAY_LIMITS,
   DEFAULT_MELODY_VOICE,
   DEFAULT_MIX,
   lfoFrequency,
@@ -65,11 +66,13 @@ describe("sanitizeMix", () => {
 describe("sanitizeMelodyVoice", () => {
   it("defaults, keeps valid values and rejects unknown waveforms", () => {
     expect(sanitizeMelodyVoice(undefined)).toEqual(DEFAULT_MELODY_VOICE);
-    expect(sanitizeMelodyVoice({ waveform: "Pulse", envAmount: 0.6, envDecay: 3, attack: 0.5, release: -0.25 })).toEqual({
+    expect(sanitizeMelodyVoice({ waveform: "Pulse", envAmount: 0.6, envDecay: 3, attack: 0.5, decay: 0.25, sustain: 0.8, release: -0.25 })).toEqual({
       waveform: "Pulse",
       envAmount: 0.6,
       envDecay: 1,
       attack: 0.5,
+      decay: 0.25,
+      sustain: 0.8,
       release: -0.25,
     });
     expect(sanitizeMelodyVoice({ waveform: "Kazoo" }).waveform).toBe("Auto");
@@ -78,13 +81,18 @@ describe("sanitizeMelodyVoice", () => {
   it("loads gardens saved before the volume envelope existed with Structure's own times", () => {
     const old = sanitizeMelodyVoice({ waveform: "Square", envAmount: 0.2, envDecay: 0.5 });
     expect(old.attack).toBe(0);
+    expect(old.decay).toBe(0);
     expect(old.release).toBe(0);
+    expect(old.sustain).toBe(0.3); // the level the melody always used
   });
 
   it("clamps out-of-range envelope settings", () => {
-    const v = sanitizeMelodyVoice({ attack: 9, release: -9 });
+    const v = sanitizeMelodyVoice({ attack: 9, decay: -9, sustain: 4, release: -9 });
     expect(v.attack).toBe(1);
+    expect(v.decay).toBe(-1);
+    expect(v.sustain).toBe(1);
     expect(v.release).toBe(-1);
+    expect(sanitizeMelodyVoice({ sustain: -2 }).sustain).toBe(0);
   });
 
   it("loads gardens that used the removed Supersaw waveform as Sawtooth", () => {
@@ -93,24 +101,35 @@ describe("sanitizeMelodyVoice", () => {
 });
 
 describe("melodyEnvelope", () => {
-  const none = { attack: 0, release: 0 };
+  const none = { attack: 0, decay: 0, sustain: 0.3, release: 0 };
 
-  it("follows Structure when the sliders are centred", () => {
-    expect(melodyEnvelope(0, none)).toEqual({ attack: 0.25, release: 2.5 });
+  it("follows Structure, and the original fixed decay and sustain, when the sliders are centred", () => {
+    expect(melodyEnvelope(0, none)).toEqual({ attack: 0.25, decay: 0.2, sustain: 0.3, release: 2.5 });
     expect(melodyEnvelope(1, none).attack).toBeCloseTo(0.01);
     expect(melodyEnvelope(1, none).release).toBeCloseTo(0.35);
+    expect(melodyEnvelope(1, none).decay).toBe(0.2);
   });
 
-  it("scales the times by a quarter to four times", () => {
+  it("scales attack, decay and release by a quarter to four times", () => {
     const base = melodyEnvelope(1, none);
-    expect(melodyEnvelope(1, { attack: 1, release: 1 }).attack).toBeCloseTo(base.attack * 4);
-    expect(melodyEnvelope(1, { attack: -1, release: -1 }).release).toBeCloseTo(base.release / 4);
+    const up = melodyEnvelope(1, { ...none, attack: 1, decay: 1, release: 1 });
+    expect(up.attack).toBeCloseTo(base.attack * 4);
+    expect(up.decay).toBeCloseTo(base.decay * 4);
+    const down = melodyEnvelope(1, { ...none, attack: -1, decay: -1, release: -1 });
+    expect(down.release).toBeCloseTo(base.release / 4);
+    expect(down.decay).toBeCloseTo(base.decay / 4);
+  });
+
+  it("passes the sustain level through, from a pluck to full level", () => {
+    expect(melodyEnvelope(0.5, { ...none, sustain: 0 }).sustain).toBe(0);
+    expect(melodyEnvelope(0.5, { ...none, sustain: 1 }).sustain).toBe(1);
   });
 
   it("never lets a long release pile up voices or a zero attack click", () => {
-    expect(melodyEnvelope(0, { attack: 0, release: 1 }).release).toBe(RELEASE_LIMITS[1]);
-    expect(melodyEnvelope(0, { attack: 1, release: 0 }).attack).toBeCloseTo(1); // 0.25 s × 4, inside the 1.5 s guard
-    expect(melodyEnvelope(1, { attack: -1, release: -1 }).attack).toBeGreaterThanOrEqual(ATTACK_LIMITS[0]);
+    expect(melodyEnvelope(0, { ...none, release: 1 }).release).toBe(RELEASE_LIMITS[1]);
+    expect(melodyEnvelope(0, { ...none, attack: 1 }).attack).toBeCloseTo(1); // 0.25 s × 4, inside the 1.5 s guard
+    expect(melodyEnvelope(1, { ...none, attack: -1, release: -1 }).attack).toBeGreaterThanOrEqual(ATTACK_LIMITS[0]);
+    expect(melodyEnvelope(1, { ...none, decay: -1 }).decay).toBeGreaterThanOrEqual(DECAY_LIMITS[0]);
   });
 });
 

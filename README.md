@@ -83,7 +83,7 @@ are heard, whatever else is playing. Like mute, solo is a listening preference
 and isn't saved with a garden. Each strip in the Mixer can move its instrument
 up or down the list.
 
-**Measure audio load** (under the rows) renders a few seconds of the garden as
+**Measure audio load** (in the **Diagnostics** section at the bottom of the panel) renders a few seconds of the garden as
 it is playing right now, offline, and times it. It reports the cost as a share of
 one CPU core on *this* device, so a slow phone reads higher than a fast PC.
 "Comfortable" is under 75%, "busy" up to 125%, and above that it is probably too
@@ -91,7 +91,7 @@ much. These are rough guides: the figure runs high (see Design decisions), so a
 garden can play cleanly at a reading over 100%. Muted instruments don't count.
 Measuring takes a few seconds and the sound carries on while it does.
 
-**Playback health** (a fold-out under the meter, shown while playing) counts how
+**Playback health** (a fold-out in Diagnostics, shown while playing) counts how
 many steps reached the audio engine after their time had already passed, the
 smallest lead steps had over the audio clock, and the longest the page froze. A
 late step starts its notes late and their envelopes jump rather than ramp, which

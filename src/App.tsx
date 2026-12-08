@@ -317,8 +317,6 @@ export function App() {
           }
         />
 
-        <LoadMeter settings={gardenSettings} getListener={() => ({ a: walker.current.a, b: walker.current.b })} sequence={sequence} garden={garden} />
-
         <RecorderPanel garden={garden} playing={playing} ensurePlaying={ensurePlaying} />
 
         <Section title="Music">
@@ -483,6 +481,10 @@ export function App() {
               </button>
             ))}
           </div>
+        </Section>
+
+        <Section title="Diagnostics">
+          <LoadMeter settings={gardenSettings} getListener={() => ({ a: walker.current.a, b: walker.current.b })} sequence={sequence} garden={garden} />
         </Section>
       </aside>
     </div>

@@ -37,6 +37,14 @@ export interface GardenSettings {
 export type Quality = "standard" | "light";
 
 /**
+ * The audio output buffer. A bigger one is more resilient (the audio thread can be late without
+ * a click) at the cost of delay, which a generative piece doesn't mind. Chosen when the audio
+ * starts, so it takes a reload to change.
+ */
+export type AudioBuffer = "normal" | "large" | "huge";
+const BUFFER_HINT: Record<AudioBuffer, "playback" | number> = { normal: "playback", large: 0.1, huge: 0.25 };
+
+/**
  * How well playback is keeping up, for finding the cause of clicks. A step that reaches the
  * scheduler after its time has already passed starts its notes late, and the envelopes then jump
  * instead of ramping: that sounds like a stuttering click.
@@ -75,7 +83,6 @@ const APPLY_INTERVAL_MS = 40;
 // A bigger audio buffer and a longer scheduling lookahead than Tone's defaults trade a little
 // control latency for resilience: the main thread can stall (painting, React) without notes
 // arriving late or the audio thread running dry.
-const LATENCY_HINT = "playback";
 const LOOK_AHEAD_S = 0.2;
 // Reverb tail length. A convolution reverb costs roughly in proportion to its length, and it is
 // the largest steady load on the audio thread, so this is shorter than the 7 s it started at.
@@ -121,7 +128,7 @@ export class ChaoticGarden {
   /** `offline`: render inside the current offline context instead of making a live one (for measuring load). */
   constructor(
     settings: GardenSettings,
-    private readonly options: { offline?: boolean } = {},
+    private readonly options: { offline?: boolean; buffer?: AudioBuffer } = {},
   ) {
     this.settings = settings;
   }
@@ -146,7 +153,15 @@ export class ChaoticGarden {
   }
 
   async start() {
-    if (!this.built && !this.options.offline) Tone.setContext(new Tone.Context({ latencyHint: LATENCY_HINT, lookAhead: LOOK_AHEAD_S }));
+    if (!this.built && !this.options.offline) {
+      const hint = BUFFER_HINT[this.options.buffer ?? "normal"];
+      // Notes are scheduled far enough ahead to cover the buffer
+      const lookAhead = typeof hint === "number" ? Math.max(LOOK_AHEAD_S, hint + 0.15) : LOOK_AHEAD_S;
+      // (Tone's own options only take a named hint, so a number goes to the browser's context directly)
+      const context = typeof hint === "number" ? new Tone.Context(new AudioContext({ latencyHint: hint })) : new Tone.Context({ latencyHint: hint });
+      context.lookAhead = lookAhead;
+      Tone.setContext(context);
+    }
     await Tone.start();
     if (!this.built) this.build();
     this.applySettings();

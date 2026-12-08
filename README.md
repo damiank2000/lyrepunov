@@ -99,6 +99,13 @@ sounds like a stuttering click. It is there to find the cause of clicks on a
 phone, where the average load reading can be low while clicks still happen.
 **Reset counters** starts it again.
 
+**Audio buffer** (next to Audio quality) is the output buffer the browser uses:
+Normal, Large (100 ms) or Huge (about 170 ms). A bigger buffer gives the audio
+thread more room to be late without a click, at the cost of delay, which a
+generative piece doesn't mind. It is remembered per device and takes effect
+after a reload. With a larger buffer the first couple of seconds after pressing
+play can report late steps while everything starts up; it settles after that.
+
 ### Mixer
 
 Each instrument has a collapsible strip, starting with its **Name** and a
@@ -476,7 +483,14 @@ master volume → limiter → soft clipper → speakers
     clicked, and three instruments at 19% still did, with clicks at the start of
     notes and the noise muted. The average load can't show that, so a readout now
     counts late steps, the lead over the audio clock and main-thread freezes.
-    The cause is not yet known; this is to find it.
+    The cause is not yet known; this is to find it. The first phone readings
+    (1146 steps, none late, smallest lead 55 ms, longest freeze 130 ms, 21 ms
+    buffer) showed that notes reach the audio engine on time, so the clicks are
+    not late scheduling. Recordings of melodies, bass and texture rendered
+    offline are free of clicks at every Structure setting (the only hits were
+    drum transients), so the sound itself isn't clicking either. That leaves
+    the audio thread missing blocks on the phone, so an **Audio buffer** choice
+    was added to test whether a bigger buffer cures it.
 
 ## Known limitations
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChaoticGarden, type GardenSettings, type Quality } from "./audio/garden";
+import { ChaoticGarden, type AudioBuffer, type GardenSettings, type Quality } from "./audio/garden";
 import { addableInstrument, MAX_INSTRUMENTS, type Layer } from "./audio/mix";
 import { NOTE_NAMES, SCALES, type ScaleName } from "./audio/scales";
 import { stepWalker, type Walker } from "./engine/listener";
@@ -35,6 +35,18 @@ function loadQuality(): Quality {
     return "standard";
   }
 }
+
+// Likewise the audio buffer; it is read when the audio starts, so changing it asks for a reload
+const BUFFER_KEY = "lyrepunov.buffer";
+function loadBuffer(): AudioBuffer {
+  try {
+    const v = localStorage.getItem(BUFFER_KEY);
+    return v === "large" || v === "huge" ? v : "normal";
+  } catch {
+    return "normal";
+  }
+}
+const INITIAL_BUFFER = loadBuffer();
 
 const INITIAL_SETTINGS: GardenSettings = {
   chaos: INITIAL.chaos,
@@ -73,8 +85,9 @@ export function App() {
   const [readout, setReadout] = useState({ a: INITIAL.listener.a, b: INITIAL.listener.b, lambda: 0, period: 0 });
   const canvas = useRef<FractalHandle>(null);
 
+  const [buffer, setBuffer] = useState<AudioBuffer>(INITIAL_BUFFER);
   const gardenRef = useRef<ChaoticGarden>();
-  gardenRef.current ??= new ChaoticGarden(INITIAL_SETTINGS);
+  gardenRef.current ??= new ChaoticGarden(INITIAL_SETTINGS, { buffer: INITIAL_BUFFER });
   const garden = gardenRef.current;
 
   const walker = useRef<Walker>({ ...listener, heading: Math.random() * Math.PI * 2 });
@@ -359,6 +372,24 @@ export function App() {
             ]}
             onChange={(quality) => updateSettings({ quality })}
           />
+          <Select
+            label="Audio buffer (applies after a reload)"
+            value={buffer}
+            options={[
+              { value: "normal" as AudioBuffer, label: "Normal" },
+              { value: "large" as AudioBuffer, label: "Large (if you hear clicks)" },
+              { value: "huge" as AudioBuffer, label: "Huge (more delay, safest)" },
+            ]}
+            onChange={(next) => {
+              setBuffer(next);
+              try {
+                localStorage.setItem(BUFFER_KEY, next);
+              } catch {
+                /* the choice just won't be remembered */
+              }
+            }}
+          />
+          {buffer !== INITIAL_BUFFER && <p className="hint">Reload the page to use the new buffer.</p>}
         </Section>
 
         <Section title="Mixer">

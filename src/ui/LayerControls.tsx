@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { ChaoticGarden } from "../audio/garden";
-import { VOLUME_OFF, VOLUME_RANGE, type InstrumentConfig } from "../audio/mix";
+import { LAYERS, LAYER_LABELS, MAX_INSTRUMENTS, VOLUME_OFF, VOLUME_RANGE, type InstrumentConfig, type Layer } from "../audio/mix";
 
 const GLOW_MS = 180;
 
@@ -12,13 +12,14 @@ interface Props {
   instruments: InstrumentConfig[];
   onToggle: (id: string) => void;
   onVolume: (id: string, volume: number) => void;
+  onAdd: (type: Layer) => void;
 }
 
 /**
  * One row per instrument: a button that flashes when it plays and mutes it
  * when clicked, and its volume fader (all the way down is silent).
  */
-export function LayerControls({ garden, muted, instruments, onToggle, onVolume }: Props) {
+export function LayerControls({ garden, muted, instruments, onToggle, onVolume, onAdd }: Props) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   // The animation loop outlives renders, so it reads the current list from here
   const ids = useRef<string[]>([]);
@@ -75,6 +76,16 @@ export function LayerControls({ garden, muted, instruments, onToggle, onVolume }
           </div>
         );
       })}
+      <div className="layer-add">
+        <span className="layer-count" title="Every instrument costs audio CPU, so the number is limited">
+          {instruments.length} / {MAX_INSTRUMENTS}
+        </span>
+        {LAYERS.map((type) => (
+          <button key={type} className={`secondary layer-${type}`} disabled={instruments.length >= MAX_INSTRUMENTS} onClick={() => onAdd(type)}>
+            + {LAYER_LABELS[type]}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

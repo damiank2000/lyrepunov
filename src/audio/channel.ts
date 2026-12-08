@@ -62,15 +62,27 @@ export class Channel {
    * baseDb is the level Structure sets for this layer; the mix volume is relative to it.
    * At VOLUME_OFF the channel is silenced outright, sends included.
    */
-  apply(mix: ChannelMix, baseDb: number, muted: boolean, bpm: number) {
+  apply(mix: ChannelMix, baseDb: number, muted: boolean, bpm: number, jump = false) {
     if (mix.character !== this.character) this.setCharacter(mix.character);
     if (this.effect) applyAmount(this.effect, mix.amount);
     this.applyFilter(mix, bpm);
     this.panner.pan.rampTo(mix.pan, 0.1);
-    this.fader.volume.rampTo(baseDb + mix.volume, 0.3);
+    // A strip added while playing starts at its level; ramping up from 0 dB would blare for 0.3 s
+    if (jump) this.fader.volume.value = baseDb + mix.volume;
+    else this.fader.volume.rampTo(baseDb + mix.volume, 0.3);
     this.muteGain.gain.rampTo(muted || mix.volume <= VOLUME_OFF ? 0 : 1, 0.05);
     this.reverbSend.gain.rampTo(mix.reverb, 0.1);
     this.delaySend.gain.rampTo(mix.delay, 0.1);
+  }
+
+  /** Fades the strip out, ahead of disposing it. */
+  silence() {
+    this.muteGain.gain.rampTo(0, 0.05);
+  }
+
+  dispose() {
+    this.sweep.stop();
+    for (const node of [this.input, this.effect, this.filter, this.sweep, this.panner, this.fader, this.muteGain, this.reverbSend, this.delaySend]) node?.dispose();
   }
 
   private applyFilter(mix: ChannelMix, bpm: number) {

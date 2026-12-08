@@ -216,8 +216,22 @@ export function instrumentsFromLegacy(mix: unknown, melodyVoice: unknown): Instr
   }));
 }
 
-/** Upper bound on instruments accepted from saved data; the app's own limit may be lower. */
-const MAX_LOADED_INSTRUMENTS = 16;
+/** The most instruments a garden holds. Every one costs audio CPU, so this is deliberately modest. */
+export const MAX_INSTRUMENTS = 8;
+
+/** A new instrument of `type` for a list: a free id, and a name numbered if the type is already there. */
+export function addableInstrument(list: readonly InstrumentConfig[], type: Layer): InstrumentConfig {
+  const ids = new Set(list.map((i) => i.id));
+  let n = 1;
+  while (ids.has(n === 1 ? type : `${type}-${n}`)) n++;
+  const id = n === 1 ? type : `${type}-${n}`;
+  // Name by how many of the type exist now, then skip any name already taken
+  const names = new Set(list.map((i) => i.name));
+  let k = list.filter((i) => i.type === type).length + 1;
+  let name = k === 1 ? LAYER_LABELS[type] : `${LAYER_LABELS[type]} ${k}`;
+  while (names.has(name)) name = `${LAYER_LABELS[type]} ${++k}`;
+  return newInstrument(type, id, name);
+}
 
 /**
  * Validates an untrusted instrument list. Entries that aren't instruments are dropped, repeated or
@@ -227,7 +241,7 @@ export function sanitizeInstruments(data: unknown): InstrumentConfig[] {
   if (!Array.isArray(data)) return DEFAULT_INSTRUMENTS;
   const out: InstrumentConfig[] = [];
   const used = new Set<string>();
-  for (const item of data.slice(0, MAX_LOADED_INSTRUMENTS)) {
+  for (const item of data.slice(0, MAX_INSTRUMENTS)) {
     const o = obj(item);
     if (!LAYERS.includes(o.type as Layer)) continue;
     const type = o.type as Layer;

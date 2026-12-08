@@ -52,13 +52,28 @@ key press, so nothing sounds until you do.
 | **Volume** | Master level |
 | **Evolution** | Whether the listener wanders while playing, and how fast |
 
-Each layer has a row with a button and a volume fader. The button flashes when
-the layer plays; click it to mute the layer. The fader runs from **Off** (all
-the way down, completely silent) to +6 dB; double-click it to reset to 0 dB.
+Each instrument has a row with a button and a volume fader. The button flashes
+when it plays; click it to mute it. The fader runs from **Off** (all the way
+down, completely silent) to +6 dB; double-click it to reset to 0 dB.
+
+**Instruments.** A garden starts with one of each type (bass, melody,
+percussion, texture), but you can have up to **8** in all, of any mix of types:
+the **+ Bass / + Melody / + Percussion / + Texture** buttons under the rows add
+one while the music plays, and each strip in the Mixer has a name box and a
+**Remove** button (a garden always keeps at least one). A removed instrument
+fades out at once. Each instrument has its own mixer strip, and a melody has its
+own voice (waveform, octave, envelopes), so two melodies can sit in different
+octaves with different sounds. The limit is there because each instrument costs
+audio CPU, which matters on phones; it can be raised if it proves too tight.
+A second melody or bass starts from a different place in its orbit or cycle, so
+it doesn't just double the first; extra percussion and textures share the same
+rhythm orbit, so they hit together, differing only in their sound and small
+random touches.
 
 ### Mixer
 
-Each layer has a collapsible strip. A collapsed strip shows badges for its
+Each instrument has a collapsible strip, starting with its **Name** and a
+**Remove** button. A collapsed strip shows badges for its
 active waveform, sweep or effect, and a dot if it differs from the default.
 
 - **Synth** (Melody only): **Waveform** — Auto (sine or triangle, chosen by
@@ -89,9 +104,10 @@ appears with a player and three downloads:
 - **WAV** — uncompressed and sample-exact, captured directly from the output;
   opens in any audio editor.
 - **.webm / .ogg** — the browser's compressed recording, much smaller.
-- **MIDI** — the notes themselves, one track per part (Bass, Melody,
-  Percussion, Drone, Grains) with General MIDI instruments; percussion is on
-  the drum channel as kick, snare and closed hat. Notes sit on the app's beat
+- **MIDI** — the notes themselves, one track per instrument, named as you
+  named it (a texture gives a drone track and a grains track), with General MIDI
+  instruments; percussion is on the drum channel as kick, snare and closed hat.
+  Pitched tracks take the other 15 channels in turn. Notes sit on the app's beat
   grid starting at a bar line, with a tempo map, so they line up in a DAW.
 
 Stopping playback also ends a recording. Takes last for the session only —
@@ -366,6 +382,16 @@ master volume → limiter → soft clipper → speakers
     share links moved to format version 2 (a list of instruments); version 1
     ones, with four fixed mixers and one melody voice, still load and are
     converted, and a version 1 link was checked in the real app.
+16. **Add, remove and rename instruments** — up to 8, any mix of types, added
+    and removed while playing. A new strip starts at its level instead of
+    ramping up from 0 dB (which would blare for 0.3 s); a removed one is
+    silenced at once and its nodes freed 0.6 s later. Checked in the real app:
+    adding to the cap of 8 and removing back to one while recording the output
+    gave no clicks or dropouts or page errors, every row flashed, and the
+    level with eight playing was about 3 dB above four. The default four still
+    render identically to before. MIDI now has a track per instrument part
+    (checked offline with eight instruments: eleven tracks, ten channels,
+    names as set, the extra melodies playing different notes).
 
 ## Known limitations
 
@@ -387,6 +413,11 @@ master volume → limiter → soft clipper → speakers
   melody voices and 24 dB filters are what remains, so a phone that still
   stutters needs a lighter reverb or fewer voices, probably as a "light"
   quality setting.
+- **Extra instruments are not balanced automatically.** Adding several raises
+  the overall level a little (about 3 dB for four more) and there is no load
+  meter, only the count out of 8; how many a phone can carry hasn't been
+  measured. Extra percussion and textures follow the shared rhythm orbit, so
+  they are less independent than extra melodies and basses.
 - **Zoom has a floor** of about 0.00001 in *a* and *b*, where the GPU's 32-bit
   floats run out of precision.
 - **WebGL2 is required** for the fractal.

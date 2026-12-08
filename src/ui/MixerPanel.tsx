@@ -5,6 +5,8 @@ import {
   DEFAULT_MIX,
   ENVELOPE_SCALE_RANGE,
   FILTER_TYPES,
+  LAYER_LABELS,
+  MAX_NAME_LENGTH,
   LFO_RATES,
   NEUTRAL_CUTOFF,
   OCTAVE_RANGE,
@@ -42,12 +44,13 @@ const withoutVolume = ({ volume, ...rest }: ChannelMix) => rest;
 interface Props {
   instruments: InstrumentConfig[];
   onChange: (instruments: InstrumentConfig[]) => void;
+  onRemove: (id: string) => void;
   /** Structure (0..1), which sets the base attack and release times the envelope scales. */
   structure: number;
 }
 
 /** One collapsible strip per instrument. */
-export function MixerPanel({ instruments, onChange, structure }: Props) {
+export function MixerPanel({ instruments, onChange, onRemove, structure }: Props) {
   return (
     <div className="mixer">
       {instruments.map((inst) => (
@@ -55,6 +58,8 @@ export function MixerPanel({ instruments, onChange, structure }: Props) {
           key={inst.id}
           inst={inst}
           structure={structure}
+          canRemove={instruments.length > 1}
+          onRemove={() => onRemove(inst.id)}
           onChange={(next) => onChange(instruments.map((i) => (i.id === inst.id ? next : i)))}
         />
       ))}
@@ -65,11 +70,13 @@ export function MixerPanel({ instruments, onChange, structure }: Props) {
 interface StripProps {
   inst: InstrumentConfig;
   structure: number;
+  canRemove: boolean;
+  onRemove: () => void;
   onChange: (inst: InstrumentConfig) => void;
 }
 
 /** One instrument's strip: synth (melody), filter, effect and level. */
-function Strip({ inst, structure, onChange }: StripProps) {
+function Strip({ inst, structure, canRemove, onRemove, onChange }: StripProps) {
   const layer = inst.type;
   const c = inst.mix;
   const isMelody = layer === "melody";
@@ -95,6 +102,23 @@ function Strip({ inst, structure, onChange }: StripProps) {
             </span>
           </summary>
           <div className="strip-body">
+        <fieldset className="strip-group">
+          <legend>Instrument</legend>
+          <label className="text-field">
+            <span>Name</span>
+            <input
+              value={inst.name}
+              maxLength={MAX_NAME_LENGTH}
+              onChange={(e) => onChange({ ...inst, name: e.target.value })}
+              // An empty name would leave a nameless button, so it goes back to the type's own
+              onBlur={() => !inst.name.trim() && onChange({ ...inst, name: LAYER_LABELS[inst.type] })}
+            />
+          </label>
+          <button className="secondary" disabled={!canRemove} onClick={onRemove} title={canRemove ? "Remove this instrument" : "A garden needs at least one instrument"}>
+            Remove {inst.name || LAYER_LABELS[inst.type]}
+          </button>
+        </fieldset>
+
             {isMelody && (
               <fieldset className="strip-group">
                 <legend>Synth</legend>

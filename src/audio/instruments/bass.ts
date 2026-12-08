@@ -2,12 +2,13 @@ import * as Tone from "tone";
 import { degreeToMidi } from "../scales";
 import { InstrumentBase } from "./base";
 import type { ApplyContext, TickContext } from "./types";
-import { lerp, midiToFreq } from "./util";
+import { lerp, midiToFreq, startOffset } from "./util";
 
 /** Loops the attractor's cycle; in chaotic regions it holds the root. */
 export class BassInstrument extends InstrumentBase {
   readonly type = "bass" as const;
-  private count = 0;
+  // A second bass starts partway round the cycle
+  private count = Math.floor(startOffset(this.config.id, "bass") * 8);
   private synth = new Tone.MonoSynth({
     oscillator: { type: "sawtooth" },
     filter: { Q: 2, type: "lowpass", rolloff: -24 },
@@ -27,6 +28,10 @@ export class BassInstrument extends InstrumentBase {
 
   stop() {
     this.synth.triggerRelease();
+  }
+
+  protected disposeVoice() {
+    this.synth.dispose();
   }
 
   tick({ time, step, sixteenth, structure: s, root, scale, cycle, harmony }: TickContext) {

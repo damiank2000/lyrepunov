@@ -1,5 +1,6 @@
 import type * as Tone from "tone";
 import type { Point, Sequence } from "../../engine/lyapunov";
+import type { Channel } from "../channel";
 import type { InstrumentConfig, Layer } from "../mix";
 
 /** MIDI parts; texture splits into the drone and the grain cloud. */
@@ -53,12 +54,15 @@ export interface ApplyContext {
   structureChanged: boolean;
   tempoChanged: boolean;
   rootChanged: boolean;
+  /** A new instrument's first apply: set levels at once rather than ramping to them. */
+  jump?: boolean;
 }
 
 /** One playing instrument: its synths, its mixer strip and the rules for what it plays. */
 export interface Instrument {
   readonly id: string;
   readonly type: Layer;
+  readonly channel: Channel;
   /** The latest settings. Assigned as soon as they change; the audio graph follows at the next apply. */
   config: InstrumentConfig;
   muted: boolean;
@@ -68,4 +72,6 @@ export interface Instrument {
   /** Brings the audio graph in line with config, touching only what has changed. */
   apply(a: ApplyContext): void;
   tick(t: TickContext): void;
+  /** Releases every audio node. Call only once the instrument has been silenced and stopped. */
+  dispose(): void;
 }

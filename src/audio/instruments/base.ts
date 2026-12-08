@@ -30,13 +30,20 @@ export abstract class InstrumentBase implements Instrument {
   abstract start(): void;
   abstract stop(): void;
   abstract tick(t: TickContext): void;
+  /** Disposes the type's own nodes; the base disposes the strip after. */
+  protected abstract disposeVoice(): void;
+
+  dispose() {
+    this.disposeVoice();
+    this.channel.dispose();
+  }
   setListener(_p: Point, _seq: Sequence) {}
 
   apply(a: ApplyContext) {
     const { mix } = this.config;
     // The strip depends on its own mix and mute, the base level (Structure) and the tempo (sweep)
     if (mix !== this.appliedMix || this.muted !== this.appliedMuted || a.structureChanged || a.tempoChanged) {
-      this.channel.apply(mix, this.baseDb(a.structure), this.muted, a.tempo);
+      this.channel.apply(mix, this.baseDb(a.structure), this.muted, a.tempo, a.jump);
     }
     this.appliedMix = mix;
     this.appliedMuted = this.muted;

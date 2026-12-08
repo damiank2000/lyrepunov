@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChaoticGarden, type GardenSettings } from "./audio/garden";
+import { addableInstrument, MAX_INSTRUMENTS, type Layer } from "./audio/mix";
 import { NOTE_NAMES, SCALES, type ScaleName } from "./audio/scales";
 import { stepWalker, type Walker } from "./engine/listener";
 import { DEFAULT_VIEW, parseSequence, type Point, type Sequence, type View } from "./engine/lyapunov";
@@ -200,6 +201,10 @@ export function App() {
     setEvolveSpeed(s.evolveSpeed);
   };
 
+  const addInstrument = (type: Layer) =>
+    setSettings((s) => (s.instruments.length >= MAX_INSTRUMENTS ? s : { ...s, instruments: [...s.instruments, addableInstrument(s.instruments, type)] }));
+  const removeInstrument = (id: string) =>
+    setSettings((s) => (s.instruments.length <= 1 ? s : { ...s, instruments: s.instruments.filter((i) => i.id !== id) }));
   const toggleMute = (id: string) => setSettings((s) => ({ ...s, muted: { ...s.muted, [id]: !s.muted[id] } }));
 
   const sequenceValid = parseSequence(seqText) !== null;
@@ -243,6 +248,7 @@ export function App() {
           muted={settings.muted}
           instruments={settings.instruments}
           onToggle={toggleMute}
+          onAdd={addInstrument}
           onVolume={(id, volume) =>
             updateSettings({ instruments: settings.instruments.map((i) => (i.id === id ? { ...i, mix: { ...i.mix, volume } } : i)) })
           }
@@ -309,6 +315,7 @@ export function App() {
             instruments={settings.instruments}
             structure={settings.structure}
             onChange={(instruments) => updateSettings({ instruments })}
+            onRemove={removeInstrument}
           />
         </Section>
 

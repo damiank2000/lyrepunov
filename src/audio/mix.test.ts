@@ -11,6 +11,9 @@ import {
   resonanceToQ,
   sanitizeMelodyVoice,
   sanitizeMix,
+  addableInstrument,
+  DEFAULT_INSTRUMENTS,
+  MAX_INSTRUMENTS,
 } from "./mix";
 
 describe("sanitizeMix", () => {
@@ -162,5 +165,31 @@ describe("filter mappings", () => {
     expect(lfoFrequency("¼ note", 120)).toBe(2); // 2 beats per second
     expect(lfoFrequency("1 bar", 120)).toBe(0.5);
     expect(lfoFrequency("4 bars", 96)).toBeCloseTo(0.1);
+  });
+});
+
+describe("addableInstrument", () => {
+  it("names and numbers new instruments by how many of the type there are", () => {
+    const one = addableInstrument(DEFAULT_INSTRUMENTS, "melody");
+    expect([one.id, one.name, one.type]).toEqual(["melody-2", "Melody 2", "melody"]);
+    expect(one.voice).toBeDefined();
+    const two = addableInstrument([...DEFAULT_INSTRUMENTS, one], "melody");
+    expect([two.id, two.name]).toEqual(["melody-3", "Melody 3"]);
+    expect(addableInstrument(DEFAULT_INSTRUMENTS, "bass").voice).toBeUndefined();
+  });
+
+  it("never reuses an id or a name, even after removals and renames", () => {
+    const list = [
+      ...DEFAULT_INSTRUMENTS.filter((i) => i.id !== "melody"), // the first melody was removed
+      { ...addableInstrument(DEFAULT_INSTRUMENTS, "melody"), name: "Lead" }, // melody-2, renamed
+    ];
+    const next = addableInstrument(list, "melody");
+    expect(list.some((i) => i.id === next.id)).toBe(false);
+    expect(list.some((i) => i.name === next.name)).toBe(false);
+    expect(addableInstrument(list.filter((i) => i.type !== "texture"), "texture").id).toBe("texture");
+  });
+
+  it("is limited to a modest number of instruments", () => {
+    expect(MAX_INSTRUMENTS).toBe(8);
   });
 });

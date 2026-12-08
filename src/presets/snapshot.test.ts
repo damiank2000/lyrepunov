@@ -137,7 +137,7 @@ describe("instrument lists (version 2)", () => {
   });
 
   it("do not accept an absurd number of instruments", () => {
-    expect(load(Array.from({ length: 500 }, (_, i) => ({ id: String(i), type: "bass" })))).toHaveLength(16);
+    expect(load(Array.from({ length: 500 }, (_, i) => ({ id: String(i), type: "bass" })))).toHaveLength(8);
   });
 });
 

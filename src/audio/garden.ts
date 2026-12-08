@@ -1,6 +1,6 @@
 import * as Tone from "tone";
 import { attractorCycle, lyapunov, Orbit, type Point, type Sequence } from "../engine/lyapunov";
-import { createInstrument, type Instrument, type Part, type TickContext } from "./instruments";
+import { createInstrument, type Bus, type Host, type Instrument, type Part, type TickContext } from "./instruments";
 import { LAYERS, type InstrumentConfig, type Layer } from "./mix";
 import { SCALES, type ScaleName } from "./scales";
 
@@ -59,6 +59,8 @@ const LOOK_AHEAD_S = 0.2;
 // Reverb tail length. A convolution reverb costs roughly in proportion to its length, and it is
 // the largest steady load on the audio thread, so this is shorter than the 7 s it started at.
 const REVERB_DECAY_S = 4.5;
+// A removed instrument's strip fades in 50 ms; its nodes are freed a little after
+const RETIRE_DELAY_MS = 600;
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -88,9 +90,16 @@ export class ChaoticGarden {
   private clipper!: Tone.WaveShaper;
   private reverbReturn!: Tone.Gain;
   private instruments: Instrument[] = [];
+  private bus!: Bus;
+  private host!: Host;
 
   constructor(settings: GardenSettings) {
     this.settings = settings;
+  }
+
+  /** Display names by instrument id, for labelling MIDI tracks. */
+  get instrumentNames(): Map<string, string> {
+    return new Map(this.settings.instruments.map((i) => [i.id, i.name]));
   }
 
   get isPlaying() {
@@ -127,10 +136,10 @@ export class ChaoticGarden {
   update(settings: GardenSettings) {
     this.settings = settings;
     if (!this.built) return;
-    this.syncInstrumentSettings();
+    const changed = this.syncInstruments();
     // Apply now if it has been a while, otherwise once the interval is up (with the latest values)
     const wait = APPLY_INTERVAL_MS - (performance.now() - this.lastApply);
-    if (wait <= 0) this.applySettings();
+    if (wait <= 0 || changed) this.applySettings();
     else this.applyTimer ??= setTimeout(() => this.applySettings(), wait);
   }
 
@@ -160,19 +169,57 @@ export class ChaoticGarden {
     const delay = new Tone.FeedbackDelay({ delayTime: "8n.", feedback: 0.35, wet: 1 }).connect(this.master);
     delay.connect(new Tone.Gain(0.3).connect(reverb));
 
-    const bus = { master: this.master, reverb, delay };
-    const host = {
+    this.bus = { master: this.master, reverb, delay };
+    this.host = {
       flash: (id: string, time: number) => Tone.getDraw().schedule(() => (this.activity[id] = performance.now()), time),
       emit: (id: string, part: Part, pitch: number, time: number, duration: number, velocity: number) => {
         if (this.onNote && !this.settings.muted[id]) this.onNote({ instrument: id, part, pitch, time, duration, velocity, bpm: this.settings.tempo });
       },
     };
-    this.instruments = this.settings.instruments.map((config) => createInstrument(config, bus, host));
+    this.instruments = this.settings.instruments.map((config) => this.create(config));
     this.syncInstrumentSettings();
-    if (this.listener) for (const i of this.instruments) i.setListener(this.listener.p, this.listener.seq);
 
     new Tone.Loop((time) => this.tick(time), "16n").start(0);
     this.built = true;
+  }
+
+  private create(config: InstrumentConfig) {
+    const instrument = createInstrument(config, this.bus, this.host);
+    if (this.listener) instrument.setListener(this.listener.p, this.listener.seq);
+    return instrument;
+  }
+
+  /** New instruments for ids that appeared (not yet applied), and a fade-out for ones that went. Returns whether anything changed. */
+  private syncInstruments(): boolean {
+    const wanted = this.settings.instruments;
+    const have = new Map(this.instruments.map((i) => [i.id, i]));
+    const changed = wanted.length !== this.instruments.length || wanted.some((c, n) => this.instruments[n]?.id !== c.id);
+    if (changed) {
+      const next = wanted.map((config) => have.get(config.id) ?? this.join(config));
+      for (const [id, i] of have) if (!wanted.some((c) => c.id === id)) this.retire(i);
+      this.instruments = next;
+    }
+    this.syncInstrumentSettings();
+    return changed;
+  }
+
+  private joining = new Set<Instrument>();
+
+  private join(config: InstrumentConfig) {
+    const instrument = this.create(config);
+    this.joining.add(instrument);
+    if (this.playing) instrument.start();
+    return instrument;
+  }
+
+  /** Silences an instrument now and frees it once its strip has faded out. */
+  private retire(instrument: Instrument) {
+    instrument.channel.silence();
+    delete this.activity[instrument.id];
+    setTimeout(() => {
+      instrument.stop();
+      instrument.dispose();
+    }, RETIRE_DELAY_MS);
   }
 
   /** Hands each instrument its latest settings (cheap; the audio graph follows in applySettings). */
@@ -198,7 +245,10 @@ export class ChaoticGarden {
     if (structureChanged) this.reverbReturn.gain.rampTo(lerp(1.5, 0.55, structure), 0.5);
 
     const context = { structure, tempo, root, structureChanged, tempoChanged, rootChanged: root !== was.root };
-    for (const i of this.instruments) i.apply(context);
+    for (const i of this.instruments) {
+      if (this.joining.delete(i)) i.apply({ ...context, structureChanged: true, tempoChanged: true, rootChanged: true, jump: true });
+      else i.apply(context);
+    }
     this.applied = { tempo, volume, structure, root };
   }
 

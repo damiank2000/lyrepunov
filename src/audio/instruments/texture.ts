@@ -43,6 +43,10 @@ export class TextureInstrument extends InstrumentBase {
     this.wind.start();
   }
 
+  protected disposeVoice() {
+    for (const node of [this.drone, this.droneFifth, this.droneFilter, this.droneGain, this.wind, this.windFilter, this.windGain, this.grains]) node.dispose();
+  }
+
   stop() {
     this.drone.stop();
     this.droneFifth.stop();

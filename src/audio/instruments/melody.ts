@@ -4,7 +4,7 @@ import { DEFAULT_MELODY_VOICE, melodyEnvelope, type MelodyVoice, type Waveform }
 import { melodyMidi } from "../scales";
 import { InstrumentBase } from "./base";
 import type { ApplyContext, TickContext } from "./types";
-import { lerp, midiToFreq } from "./util";
+import { lerp, midiToFreq, startOffset } from "./util";
 
 // Melody oscillators for each waveform ("Auto" is chosen by Structure), and level
 // trims, measured so each sounds about as loud as the soft default (brighter
@@ -19,7 +19,8 @@ const WAVE_TRIM_DB: Record<Waveform, number> = { Auto: 0, Sawtooth: -1, Square: 
 /** Notes chosen from a running orbit; Structure limits leaps and steers toward chord tones. */
 export class MelodyInstrument extends InstrumentBase {
   readonly type = "melody" as const;
-  private orbit = new Orbit(3.4, 3.4, [0, 1]);
+  // A second melody starts elsewhere in its orbit, so the two don't play the same notes
+  private orbit = Object.assign(new Orbit(3.4, 3.4, [0, 1]), { x: this.startX() });
   private degree = 7;
   private appliedVoice: MelodyVoice | undefined;
   // Each voice has its own filter, so every note can open and close it (the envelope)
@@ -29,6 +30,11 @@ export class MelodyInstrument extends InstrumentBase {
     filter: { type: "lowpass", rolloff: -24, Q: 0.7 },
     filterEnvelope: { attack: 0.005, decay: 0.3, sustain: 0.1, release: 0.8, baseFrequency: 20000, octaves: 0 },
   }).connect(this.channel.input);
+
+  private startX() {
+    const offset = startOffset(this.config.id, "melody");
+    return offset === 0 ? 0.5 : 0.1 + offset * 0.8;
+  }
 
   private get voice() {
     return this.config.voice ?? DEFAULT_MELODY_VOICE;
@@ -72,6 +78,10 @@ export class MelodyInstrument extends InstrumentBase {
 
   stop() {
     this.synth.releaseAll();
+  }
+
+  protected disposeVoice() {
+    this.synth.dispose();
   }
 
   tick({ time, step, sixteenth, structure: s, chaos, root, scale, harmony }: TickContext) {

@@ -38,13 +38,23 @@ function loadQuality(): Quality {
 
 // Likewise the audio buffer; it is read when the audio starts, so changing it asks for a reload
 const BUFFER_KEY = "lyrepunov.buffer";
-function loadBuffer(): AudioBuffer {
+// Phones (a touch screen as the main pointer) have a small default buffer that clicks when the
+// audio thread is interrupted; a larger one fixes it, and the delay doesn't matter here
+function defaultBuffer(): AudioBuffer {
   try {
-    const v = localStorage.getItem(BUFFER_KEY);
-    return v === "large" || v === "huge" ? v : "normal";
+    return window.matchMedia("(pointer: coarse)").matches ? "large" : "normal";
   } catch {
     return "normal";
   }
+}
+function loadBuffer(): AudioBuffer {
+  try {
+    const v = localStorage.getItem(BUFFER_KEY);
+    if (v === "normal" || v === "large" || v === "huge") return v;
+  } catch {
+    /* fall through to the default */
+  }
+  return defaultBuffer();
 }
 const INITIAL_BUFFER = loadBuffer();
 
@@ -376,9 +386,9 @@ export function App() {
             label="Audio buffer (applies after a reload)"
             value={buffer}
             options={[
-              { value: "normal" as AudioBuffer, label: "Normal" },
-              { value: "large" as AudioBuffer, label: "Large (if you hear clicks)" },
-              { value: "huge" as AudioBuffer, label: "Huge (more delay, safest)" },
+              { value: "normal" as AudioBuffer, label: "Normal (about 20 ms)" },
+              { value: "large" as AudioBuffer, label: "Large (100 ms, the phone default)" },
+              { value: "huge" as AudioBuffer, label: "Huge (170 ms, most resilient)" },
             ]}
             onChange={(next) => {
               setBuffer(next);

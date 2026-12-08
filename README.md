@@ -102,8 +102,9 @@ phone, where the average load reading can be low while clicks still happen.
 **Audio buffer** (next to Audio quality) is the output buffer the browser uses:
 Normal, Large (100 ms) or Huge (about 170 ms). A bigger buffer gives the audio
 thread more room to be late without a click, at the cost of delay, which a
-generative piece doesn't mind. It is remembered per device and takes effect
-after a reload. With a larger buffer the first couple of seconds after pressing
+generative piece doesn't mind. Phones (a touch screen as the main pointer)
+start on Large; other devices on Normal. The choice is remembered per device and
+takes effect after a reload. With a larger buffer the first couple of seconds after pressing
 play can report late steps while everything starts up; it settles after that.
 
 ### Mixer
@@ -491,6 +492,17 @@ master volume → limiter → soft clipper → speakers
     drum transients), so the sound itself isn't clicking either. That leaves
     the audio thread missing blocks on the phone, so an **Audio buffer** choice
     was added to test whether a bigger buffer cures it.
+
+    It did. On the Pixel 9a the Normal buffer was only 21 ms, and Chrome there
+    ignored the first test (it reported 21 ms again until the page was reloaded,
+    because the choice is read when the audio starts). With the buffer at Large
+    (100 ms) and at Huge (171 ms) the same garden played with no clicks at all,
+    where before it clicked at the start of notes even with three instruments at
+    19% load. So the clicks were the audio thread missing a deadline now and then,
+    which the load figure (an average) can't show and the late-step counters
+    can't see either. Phones now default to Large. Possibly the same cause as
+    the earlier glitching with 8 instruments: re-test the cap with the larger
+    buffer.
 
 ## Known limitations
 

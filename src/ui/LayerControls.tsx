@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { ChaoticGarden } from "../audio/garden";
+import { RangeInput } from "./controls";
 import { LAYERS, LAYER_LABELS, MAX_INSTRUMENTS, VOLUME_OFF, VOLUME_RANGE, type InstrumentConfig, type Layer } from "../audio/mix";
 
 const GLOW_MS = 180;
@@ -87,14 +88,14 @@ export function LayerControls({ garden, muted, instruments, solo, onSolo, onTogg
             <button className="remove" title={`Remove ${name}`} aria-label={`Remove ${name}`} onClick={() => onRemove(id)}>
               ✕
             </button>
-            <input
-              type="range"
+            <RangeInput
               min={VOLUME_RANGE[0]}
               max={VOLUME_RANGE[1]}
               step={1}
               value={volume}
-              aria-label={`${name} volume`}
-              onChange={(e) => onVolume(id, Number(e.target.value))}
+              label={`${name} volume`}
+              valueText={formatVolume(volume)}
+              onChange={(v) => onVolume(id, v)}
               onDoubleClick={() => onVolume(id, 0)}
               title="Double-click to reset to 0 dB"
             />

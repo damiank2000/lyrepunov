@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -23,12 +23,12 @@ interface SliderProps {
 
 export function Slider({ label, value, min, max, step = 1, format = String, ends, hint, onChange }: SliderProps) {
   return (
-    <label className="slider">
+    <div className="slider">
       <span className="slider-head">
         <span>{label}</span>
         <output>{format(value)}</output>
       </span>
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      <RangeInput label={label} value={value} min={min} max={max} step={step} valueText={format(value)} onChange={onChange} />
       {ends && (
         <span className="slider-ends">
           <span>{ends[0]}</span>
@@ -36,7 +36,105 @@ export function Slider({ label, value, min, max, step = 1, format = String, ends
         </span>
       )}
       {hint && <span className="hint">{hint}</span>}
-    </label>
+    </div>
+  );
+}
+
+/** The width of the handle's grab area, in px. It matches the CSS. */
+const THUMB_PX = 32;
+
+/** The slider value for a position along the track (0..1), snapped to `step` and kept in range. */
+export function rangeValue(fraction: number, min: number, max: number, step: number) {
+  const f = Math.min(1, Math.max(0, fraction));
+  const snapped = Math.round((f * (max - min)) / step) * step + min;
+  const decimals = (String(step).split(".")[1] ?? "").length;
+  return Math.min(max, Math.max(min, Number(snapped.toFixed(decimals))));
+}
+
+interface RangeProps {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  valueText?: string;
+  onChange: (v: number) => void;
+  onDoubleClick?: () => void;
+  title?: string;
+}
+
+/**
+ * A slider that is hard to move by accident on a touch screen. The browser's own slider jumps to
+ * wherever a finger lands on its track, so scrolling the page with a thumb over a slider changes
+ * it. This one moves on touch only when its handle is grabbed, and a swipe up or down from
+ * anywhere else on it scrolls the page. A mouse can also click the track to jump, as usual.
+ */
+export function RangeInput({ label, value, min, max, step = 1, valueText, onChange, onDoubleClick, title }: RangeProps) {
+  const track = useRef<HTMLDivElement>(null);
+  // While dragging: how far the pointer was from the handle's centre when it grabbed it
+  const grab = useRef<number | null>(null);
+  const fraction = max > min ? (value - min) / (max - min) : 0;
+
+  const moveTo = (clientX: number) => {
+    const rect = track.current!.getBoundingClientRect();
+    const usable = rect.width - THUMB_PX;
+    const next = rangeValue((clientX - (grab.current ?? 0) - rect.left - THUMB_PX / 2) / usable, min, max, step);
+    if (next !== value) onChange(next);
+  };
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const onHandle = (e.target as HTMLElement).closest(".range-thumb") !== null;
+    if (onHandle) {
+      const rect = track.current!.getBoundingClientRect();
+      const centre = rect.left + THUMB_PX / 2 + fraction * (rect.width - THUMB_PX);
+      grab.current = e.clientX - centre;
+    } else if (e.pointerType === "mouse") {
+      grab.current = 0; // a click on the track jumps there
+    } else {
+      return; // a touch away from the handle is a scroll, not an adjustment
+    }
+    e.currentTarget.setPointerCapture(e.pointerId);
+    track.current!.focus({ preventScroll: true });
+    moveTo(e.clientX);
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const big = Math.max(step, (max - min) / 10);
+    const delta: Record<string, number> = { ArrowLeft: -step, ArrowDown: -step, ArrowRight: step, ArrowUp: step, PageDown: -big, PageUp: big };
+    let next: number | undefined;
+    if (e.key in delta) next = rangeValue((value + delta[e.key] - min) / (max - min), min, max, step);
+    else if (e.key === "Home") next = min;
+    else if (e.key === "End") next = max;
+    if (next === undefined) return;
+    e.preventDefault();
+    if (next !== value) onChange(next);
+  };
+
+  return (
+    <div
+      ref={track}
+      className="range"
+      role="slider"
+      tabIndex={0}
+      aria-label={label}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={value}
+      aria-valuetext={valueText}
+      title={title}
+      style={{ "--f": fraction } as React.CSSProperties}
+      onPointerDown={onPointerDown}
+      onPointerMove={(e) => grab.current !== null && moveTo(e.clientX)}
+      onPointerUp={() => (grab.current = null)}
+      onPointerCancel={() => (grab.current = null)}
+      onLostPointerCapture={() => (grab.current = null)}
+      onKeyDown={onKeyDown}
+      onDoubleClick={onDoubleClick}
+    >
+      <span className="range-fill" />
+      <span className="range-thumb" />
+    </div>
   );
 }
 

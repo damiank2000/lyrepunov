@@ -58,7 +58,7 @@ when it plays and, when clicked, scrolls to that instrument's strip in the Mixer
 and opens it, then three small buttons: **M** mutes it, **S** solos it and **✕**
 removes it (after asking you to confirm, since its settings are lost). The
 second line is its volume fader. The fader runs from **Off** (all the way
-down, completely silent) to +6 dB; double-click it to reset to 0 dB. A muted
+down, completely silent) to +6 dB; double-click it to reset to 0 dB. On a touch screen a slider moves only when you drag its handle, so scrolling past it is safe. A muted
 instrument, or one with its fader at Off, stops playing altogether rather than
 playing silently, so it frees its CPU (it also stops evolving while silent;
 the bass keeps track of its chord so melodies still follow it).
@@ -236,6 +236,11 @@ master volume → limiter → soft clipper → speakers
   point makes the link between what you see and hear obvious, and moving it
   gives the piece a natural sense of development. Chaos steers *where* it goes
   rather than adding randomness to the sound.
+- **A custom slider, not the browser's.** The built-in one jumps to wherever a
+  finger lands, so scrolling past it on a phone changed values by accident, and
+  its behaviour can't be adjusted. The custom one only reacts to touches on its
+  handle and leaves vertical swipes to the page. Cost: it needs its own keyboard
+  and screen-reader support, which is added.
 - **Structure spans both ambient and rhythmic music**, rather than the app
   committing to one style.
 - **Shared reverb and delay with per-strip sends**, as on a mixing desk: more
@@ -512,6 +517,18 @@ master volume → limiter → soft clipper → speakers
     muting), then **M**, **S** and **✕** (with a confirmation, which the strip's
     own Remove button now has too), and below that the volume fader. One line
     would not fit in the 340 px panel with a usable fader.
+
+21. **Sliders that don't move when you scroll** — on a phone, scrolling the page
+    with a thumb over a slider often changed it, because a browser slider jumps
+    to wherever a finger lands on its track. All sliders are now a custom
+    control (`RangeInput`): a vertical swipe from anywhere on the track scrolls
+    the page (`touch-action: pan-y`), a touch only moves the slider when its
+    handle (a 32 px grab area) is dragged, and a tap on the track does nothing.
+    With a mouse, clicking the track still jumps there. Keyboard (arrows, Page
+    Up/Down, Home, End) and screen readers (`role="slider"`) still work.
+    Checked with emulated touch: a tap on the track and a vertical swipe both
+    left the value alone (the swipe scrolled the page 105 px), and dragging the
+    handle changed it. Not yet felt on a real phone.
 
 ## Known limitations
 

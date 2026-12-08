@@ -91,6 +91,14 @@ much. These are rough guides: the figure runs high (see Design decisions), so a
 garden can play cleanly at a reading over 100%. Muted instruments don't count.
 Measuring takes a few seconds and the sound carries on while it does.
 
+**Playback health** (a fold-out under the meter, shown while playing) counts how
+many steps reached the audio engine after their time had already passed, the
+smallest lead steps had over the audio clock, and the longest the page froze. A
+late step starts its notes late and their envelopes jump rather than ramp, which
+sounds like a stuttering click. It is there to find the cause of clicks on a
+phone, where the average load reading can be low while clicks still happen.
+**Reset counters** starts it again.
+
 ### Mixer
 
 Each instrument has a collapsible strip, starting with its **Name** and a
@@ -464,6 +472,11 @@ master volume → limiter → soft clipper → speakers
     hoped because the shorter reverb is most of it. A planned live load meter
     (Chrome's render-capacity API) turned out not to exist in the test browser,
     so the load is measured by timing an offline render instead.
+19. **Playback health readout** — on a Pixel 9a a garden measuring 48% load
+    clicked, and three instruments at 19% still did, with clicks at the start of
+    notes and the noise muted. The average load can't show that, so a readout now
+    counts late steps, the lead over the audio clock and main-thread freezes.
+    The cause is not yet known; this is to find it.
 
 ## Known limitations
 

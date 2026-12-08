@@ -876,3 +876,15 @@ input:focus-visible {
   grid-column: 1 / -1;
   margin: 0;
 }
+
+.load-health {
+  grid-column: 1 / -1;
+}
+
+.load-health summary {
+  cursor: pointer;
+}
+
+.load-health p {
+  margin: 6px 0;
+}

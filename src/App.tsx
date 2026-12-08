@@ -294,7 +294,7 @@ export function App() {
           }
         />
 
-        <LoadMeter settings={gardenSettings} getListener={() => ({ a: walker.current.a, b: walker.current.b })} sequence={sequence} />
+        <LoadMeter settings={gardenSettings} getListener={() => ({ a: walker.current.a, b: walker.current.b })} sequence={sequence} garden={garden} />
 
         <RecorderPanel garden={garden} playing={playing} ensurePlaying={ensurePlaying} />
 

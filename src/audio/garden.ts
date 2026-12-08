@@ -36,6 +36,23 @@ export interface GardenSettings {
 
 export type Quality = "standard" | "light";
 
+/**
+ * How well playback is keeping up, for finding the cause of clicks. A step that reaches the
+ * scheduler after its time has already passed starts its notes late, and the envelopes then jump
+ * instead of ramping: that sounds like a stuttering click.
+ */
+export interface PlaybackHealth {
+  steps: number;
+  /** Steps whose time had already passed when they were scheduled. */
+  late: number;
+  /** The most any step was late by, in ms. */
+  worstLateMs: number;
+  /** The smallest lead any step had over the audio clock, in ms (a small lead means little slack). */
+  minLeadMs: number;
+  /** The longest the page's main thread went without running a 20 ms timer, in ms. */
+  longestStallMs: number;
+}
+
 export interface GardenState {
   lambda: number;
   period: number; // 0 when chaotic
@@ -74,6 +91,7 @@ export class ChaoticGarden {
   /** performance.now() of each instrument's latest note, by id, for the UI activity lights. */
   readonly activity: Record<string, number> = {};
   readonly state: GardenState = { lambda: 0, period: 0 };
+  readonly health: PlaybackHealth = { steps: 0, late: 0, worstLateMs: 0, minLeadMs: Infinity, longestStallMs: 0 };
   /** Receives every audible note while set (muted instruments are skipped). */
   onNote: ((e: NoteEvent) => void) | null = null;
 
@@ -89,6 +107,7 @@ export class ChaoticGarden {
   private applied: { tempo?: number; volume?: number; structure?: number; root?: number; light?: boolean } = {};
   private lastApply = 0;
   private applyTimer: ReturnType<typeof setTimeout> | undefined;
+  private stallTimer: ReturnType<typeof setInterval> | undefined;
 
   // Audio graph, built on first start (browsers require a user gesture)
   private master!: Tone.Volume;
@@ -134,6 +153,22 @@ export class ChaoticGarden {
     for (const i of this.instruments) i.start();
     Tone.getTransport().start();
     this.playing = true;
+    this.watchStalls();
+  }
+
+  /** Clears the health counters, to measure from now. */
+  resetHealth() {
+    Object.assign(this.health, { steps: 0, late: 0, worstLateMs: 0, minLeadMs: Infinity, longestStallMs: 0 });
+  }
+
+  private watchStalls() {
+    if (this.options.offline || this.stallTimer) return;
+    let last = performance.now();
+    this.stallTimer = setInterval(() => {
+      const now = performance.now();
+      this.health.longestStallMs = Math.max(this.health.longestStallMs, Math.round(now - last - 20));
+      last = now;
+    }, 20);
   }
 
   stop() {
@@ -141,6 +176,8 @@ export class ChaoticGarden {
     Tone.getTransport().stop();
     for (const i of this.instruments) i.stop();
     this.playing = false;
+    clearInterval(this.stallTimer);
+    this.stallTimer = undefined;
   }
 
   /** The audio context, once built, for measuring load. */
@@ -280,6 +317,16 @@ export class ChaoticGarden {
   }
 
   private tick(time: number) {
+    if (!this.options.offline) {
+      const lead = (time - Tone.getContext().rawContext.currentTime) * 1000;
+      const h = this.health;
+      h.steps++;
+      h.minLeadMs = Math.min(h.minLeadMs, Math.round(lead));
+      if (lead < 0) {
+        h.late++;
+        h.worstLateMs = Math.max(h.worstLateMs, Math.round(-lead));
+      }
+    }
     const { structure, chaos, root } = this.settings;
     const { lambda } = this.state;
     const context: TickContext = {

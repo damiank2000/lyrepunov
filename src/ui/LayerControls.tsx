@@ -13,15 +13,20 @@ interface Props {
   solo: Record<string, boolean>;
   onSolo: (id: string) => void;
   onToggle: (id: string) => void;
+  /** Shows the instrument's detail strip in the mixer. */
+  onOpen: (id: string) => void;
+  /** Asks to confirm, then removes. */
+  onRemove: (id: string) => void;
   onVolume: (id: string, volume: number) => void;
   onAdd: (type: Layer) => void;
 }
 
 /**
- * One row per instrument: a button that flashes when it plays and mutes it
- * when clicked, and its volume fader (all the way down is silent).
+ * Two lines per instrument. First: its name, a button that flashes when it plays and takes you to
+ * its detail strip when clicked, then Mute, Solo and Remove. Second: its volume fader (all the
+ * way down is silent).
  */
-export function LayerControls({ garden, muted, instruments, solo, onSolo, onToggle, onVolume, onAdd }: Props) {
+export function LayerControls({ garden, muted, instruments, solo, onSolo, onToggle, onOpen, onRemove, onVolume, onAdd }: Props) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   // The animation loop outlives renders, so it reads the current list from here
   const ids = useRef<string[]>([]);
@@ -57,12 +62,19 @@ export function LayerControls({ garden, muted, instruments, solo, onSolo, onTogg
             <button
               ref={(el) => (refs.current[id] = el)}
               className={`layer${muted[id] ? " muted" : ""}`}
-              aria-pressed={!muted[id]}
+              title={`Show ${name}'s settings`}
+              onClick={() => onOpen(id)}
+            >
+              <span className="led" />
+              <span className="layer-name">{name}</span>
+            </button>
+            <button
+              className={`mute${muted[id] ? " on" : ""}`}
+              aria-pressed={!!muted[id]}
               title={muted[id] ? `Unmute ${name}` : `Mute ${name}`}
               onClick={() => onToggle(id)}
             >
-              <span className="led" />
-              {name}
+              M
             </button>
             <button
               className={`solo${solo[id] ? " on" : ""}`}
@@ -71,6 +83,9 @@ export function LayerControls({ garden, muted, instruments, solo, onSolo, onTogg
               onClick={() => onSolo(id)}
             >
               S
+            </button>
+            <button className="remove" title={`Remove ${name}`} aria-label={`Remove ${name}`} onClick={() => onRemove(id)}>
+              ✕
             </button>
             <input
               type="range"

@@ -165,9 +165,29 @@ body {
 
 .layer-row {
   display: grid;
-  grid-template-columns: 118px 28px 1fr 48px;
+  /* Two lines: name, Mute, Solo, Remove; then the volume fader and its reading */
+  grid-template-columns: 1fr 28px 28px 28px;
   align-items: center;
-  gap: 10px;
+  gap: 4px 6px;
+  padding-bottom: 6px;
+}
+
+.layer-row .layer {
+  min-width: 0;
+}
+
+.layer-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layer-row input[type="range"] {
+  grid-column: 1 / 3;
+}
+
+.layer-row output {
+  grid-column: 3 / 5;
 }
 
 .layer-row input[type="range"] {
@@ -811,7 +831,9 @@ input:focus-visible {
   --c: var(--noise, #9aa4b2);
 }
 
-.solo {
+.solo,
+.mute,
+.remove {
   font: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -828,6 +850,31 @@ input:focus-visible {
   background: var(--c);
   border-color: var(--c);
   color: #000;
+}
+
+.mute.on {
+  background: var(--muted);
+  border-color: var(--muted);
+  color: #000;
+}
+
+.remove:hover,
+.remove:focus-visible {
+  border-color: #e05050;
+  color: #e05050;
+}
+
+.strip-flash {
+  animation: strip-flash 1.2s ease-out;
+}
+
+@keyframes strip-flash {
+  from {
+    box-shadow: 0 0 0 2px var(--c);
+  }
+  to {
+    box-shadow: 0 0 0 2px transparent;
+  }
 }
 
 .load-meter {

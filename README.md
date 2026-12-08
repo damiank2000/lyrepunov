@@ -53,8 +53,11 @@ key press, so nothing sounds until you do.
 | **Audio quality** | **Standard**, or **Light** for phones and busy computers: a 2 s reverb instead of 4.5 s, fewer simultaneous voices, and a cheaper output stage. The choice is remembered on this device, not saved in gardens |
 | **Evolution** | Whether the listener wanders while playing, and how fast |
 
-Each instrument has a row with a button and a volume fader. The button flashes
-when it plays; click it to mute it. The fader runs from **Off** (all the way
+Each instrument has a two-line row. The first line has its name, which flashes
+when it plays and, when clicked, scrolls to that instrument's strip in the Mixer
+and opens it, then three small buttons: **M** mutes it, **S** solos it and **✕**
+removes it (after asking you to confirm, since its settings are lost). The
+second line is its volume fader. The fader runs from **Off** (all the way
 down, completely silent) to +6 dB; double-click it to reset to 0 dB. A muted
 instrument, or one with its fader at Off, stops playing altogether rather than
 playing silently, so it frees its CPU (it also stops evolving while silent;
@@ -64,7 +67,7 @@ the bass keeps track of its chord so melodies still follow it).
 percussion, texture), but you can have up to **8** in all, of any mix of types:
 the **+ Bass / + Melody / + Percussion / + Texture** buttons under the rows add
 one while the music plays, and each strip in the Mixer has a name box and a
-**Remove** button (you can remove all of them, default four included, and start from an empty garden). A removed instrument
+**Remove** button, as does each row's **✕** (both ask first; you can remove all of them, default four included, and start from an empty garden). A removed instrument
 fades out at once. Each instrument has its own mixer strip, and a melody has its
 own voice (waveform, octave, envelopes), so two melodies can sit in different
 octaves with different sounds. The limit is there because each instrument costs
@@ -78,7 +81,7 @@ brown, pink or white noise whose brightness and level drift with its own orbit
 (see the Mixer section). Brown is a deep rumble, pink is natural like rain, and
 white is a bright hiss.
 
-Next to each fader, **S** solos an instrument: while any are soloed only they
+**S** solos an instrument: while any are soloed only they
 are heard, whatever else is playing. Like mute, solo is a listening preference
 and isn't saved with a garden. Each strip in the Mixer can move its instrument
 up or down the list.
@@ -503,6 +506,12 @@ master volume → limiter → soft clipper → speakers
     can't see either. Phones now default to Large. Possibly the same cause as
     the earlier glitching with 8 instruments: re-test the cap with the larger
     buffer.
+
+20. **Instrument list buttons** — each instrument row is now two lines: its
+    name (which opens its strip in the Mixer and scrolls to it, rather than
+    muting), then **M**, **S** and **✕** (with a confirmation, which the strip's
+    own Remove button now has too), and below that the volume fader. One line
+    would not fit in the 340 px panel with a usable fader.
 
 ## Known limitations
 

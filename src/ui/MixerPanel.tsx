@@ -54,6 +54,9 @@ interface Props {
   structure: number;
 }
 
+/** The DOM id of an instrument's strip, so the instrument list can open it. */
+export const stripId = (instrumentId: string) => `strip-${instrumentId}`;
+
 /** One collapsible strip per instrument. */
 export function MixerPanel({ instruments, onChange, onRemove, onMove, structure }: Props) {
   return (
@@ -114,7 +117,7 @@ function Strip({ inst, structure, onRemove, canMoveUp, canMoveDown, onMove, onCh
       ...(isNoise ? { noise: DEFAULT_NOISE_VOICE } : {}),
     });
   return (
-        <details className={`strip layer-${layer}`}>
+        <details id={stripId(inst.id)} className={`strip layer-${layer}`}>
           <summary>
             <span className="strip-dot" />
             <span className="strip-name">{inst.name}</span>

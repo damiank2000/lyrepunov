@@ -9,7 +9,7 @@ import { FractalCanvas, type FractalHandle } from "./render/FractalCanvas";
 import { LayerControls } from "./ui/LayerControls";
 import { LoadMeter } from "./ui/LoadMeter";
 import { NumberField, Section, Select, Slider } from "./ui/controls";
-import { MixerPanel } from "./ui/MixerPanel";
+import { MixerPanel, stripId } from "./ui/MixerPanel";
 import { RecorderPanel } from "./ui/RecorderPanel";
 import { SavedPanel } from "./ui/SavedPanel";
 import { DEFAULT_SNAPSHOT, snapshotFromHash, type Snapshot } from "./presets/snapshot";
@@ -254,8 +254,21 @@ export function App() {
 
   const addInstrument = (type: Layer) =>
     setSettings((s) => (s.instruments.length >= MAX_INSTRUMENTS ? s : { ...s, instruments: [...s.instruments, addableInstrument(s.instruments, type)] }));
-  const removeInstrument = (id: string) =>
+  const removeInstrument = (id: string) => {
+    const name = settings.instruments.find((i) => i.id === id)?.name ?? "this instrument";
+    if (!window.confirm(`Remove “${name}”? Its settings will be lost.`)) return;
     setSettings((s) => ({ ...s, instruments: s.instruments.filter((i) => i.id !== id) }));
+  };
+  // Opens an instrument's strip in the mixer and scrolls to it
+  const openStrip = (id: string) => {
+    const strip = document.getElementById(stripId(id)) as HTMLDetailsElement | null;
+    if (!strip) return;
+    strip.open = true;
+    strip.scrollIntoView({ behavior: "smooth", block: "start" });
+    strip.classList.remove("strip-flash");
+    void strip.offsetWidth; // restart the animation if it was already running
+    strip.classList.add("strip-flash");
+  };
   const toggleSolo = (id: string) => setSolo((s) => ({ ...s, [id]: !s[id] }));
   const moveInstrument = (id: string, by: -1 | 1) =>
     setSettings((s) => {
@@ -309,6 +322,8 @@ export function App() {
           muted={settings.muted}
           instruments={settings.instruments}
           onToggle={toggleMute}
+          onOpen={openStrip}
+          onRemove={removeInstrument}
           solo={solo}
           onSolo={toggleSolo}
           onAdd={addInstrument}

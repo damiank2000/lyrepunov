@@ -111,8 +111,11 @@ describe("instrument lists (version 2)", () => {
 
   it("fall back to the default garden when missing, empty or junk", () => {
     expect(load(undefined)).toEqual(DEFAULT_SNAPSHOT.instruments);
-    expect(load([])).toEqual(DEFAULT_SNAPSHOT.instruments);
     expect(load([{ type: "kazoo" }, 7, null])).toEqual(DEFAULT_SNAPSHOT.instruments);
+  });
+
+  it("keep a deliberately empty garden empty", () => {
+    expect(load([])).toEqual([]);
   });
 
   it("keep several instruments of one type, with their own names and settings", () => {

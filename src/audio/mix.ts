@@ -235,10 +235,12 @@ export function addableInstrument(list: readonly InstrumentConfig[], type: Layer
 
 /**
  * Validates an untrusted instrument list. Entries that aren't instruments are dropped, repeated or
- * missing ids are replaced, and an empty result falls back to the default garden.
+ * missing ids are replaced. A deliberately empty list stays empty (a garden may have no instruments),
+ * but a list with nothing usable in it, or no list at all, falls back to the default garden.
  */
 export function sanitizeInstruments(data: unknown): InstrumentConfig[] {
   if (!Array.isArray(data)) return DEFAULT_INSTRUMENTS;
+  if (data.length === 0) return [];
   const out: InstrumentConfig[] = [];
   const used = new Set<string>();
   for (const item of data.slice(0, MAX_INSTRUMENTS)) {

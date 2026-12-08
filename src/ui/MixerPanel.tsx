@@ -53,12 +53,12 @@ interface Props {
 export function MixerPanel({ instruments, onChange, onRemove, structure }: Props) {
   return (
     <div className="mixer">
+      {instruments.length === 0 && <p className="hint">No instruments. Add one with the + buttons above.</p>}
       {instruments.map((inst) => (
         <Strip
           key={inst.id}
           inst={inst}
           structure={structure}
-          canRemove={instruments.length > 1}
           onRemove={() => onRemove(inst.id)}
           onChange={(next) => onChange(instruments.map((i) => (i.id === inst.id ? next : i)))}
         />
@@ -70,13 +70,12 @@ export function MixerPanel({ instruments, onChange, onRemove, structure }: Props
 interface StripProps {
   inst: InstrumentConfig;
   structure: number;
-  canRemove: boolean;
   onRemove: () => void;
   onChange: (inst: InstrumentConfig) => void;
 }
 
 /** One instrument's strip: synth (melody), filter, effect and level. */
-function Strip({ inst, structure, canRemove, onRemove, onChange }: StripProps) {
+function Strip({ inst, structure, onRemove, onChange }: StripProps) {
   const layer = inst.type;
   const c = inst.mix;
   const isMelody = layer === "melody";
@@ -114,7 +113,7 @@ function Strip({ inst, structure, canRemove, onRemove, onChange }: StripProps) {
               onBlur={() => !inst.name.trim() && onChange({ ...inst, name: LAYER_LABELS[inst.type] })}
             />
           </label>
-          <button className="secondary" disabled={!canRemove} onClick={onRemove} title={canRemove ? "Remove this instrument" : "A garden needs at least one instrument"}>
+          <button className="secondary" onClick={onRemove}>
             Remove {inst.name || LAYER_LABELS[inst.type]}
           </button>
         </fieldset>

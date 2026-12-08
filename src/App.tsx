@@ -204,7 +204,7 @@ export function App() {
   const addInstrument = (type: Layer) =>
     setSettings((s) => (s.instruments.length >= MAX_INSTRUMENTS ? s : { ...s, instruments: [...s.instruments, addableInstrument(s.instruments, type)] }));
   const removeInstrument = (id: string) =>
-    setSettings((s) => (s.instruments.length <= 1 ? s : { ...s, instruments: s.instruments.filter((i) => i.id !== id) }));
+    setSettings((s) => ({ ...s, instruments: s.instruments.filter((i) => i.id !== id) }));
   const toggleMute = (id: string) => setSettings((s) => ({ ...s, muted: { ...s.muted, [id]: !s.muted[id] } }));
 
   const sequenceValid = parseSequence(seqText) !== null;

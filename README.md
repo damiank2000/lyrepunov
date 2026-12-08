@@ -60,7 +60,7 @@ down, completely silent) to +6 dB; double-click it to reset to 0 dB.
 percussion, texture), but you can have up to **8** in all, of any mix of types:
 the **+ Bass / + Melody / + Percussion / + Texture** buttons under the rows add
 one while the music plays, and each strip in the Mixer has a name box and a
-**Remove** button (a garden always keeps at least one). A removed instrument
+**Remove** button (you can remove all of them, default four included, and start from an empty garden). A removed instrument
 fades out at once. Each instrument has its own mixer strip, and a melody has its
 own voice (waveform, octave, envelopes), so two melodies can sit in different
 octaves with different sounds. The limit is there because each instrument costs

@@ -1,7 +1,8 @@
 import * as Tone from "tone";
 import { InstrumentBase } from "./base";
 import type { ApplyContext, TickContext } from "./types";
-import { lerp } from "./util";
+import type { Point, Sequence } from "../../engine/lyapunov";
+import { aim, lerp, startOrbit } from "./util";
 
 // General MIDI drum notes
 const KICK = 36;
@@ -11,6 +12,9 @@ const CLOSED_HAT = 42;
 /** Fires when the rhythm orbit crosses thresholds; Structure quantises the hits to a grid. */
 export class PercussionInstrument extends InstrumentBase {
   readonly type = "percussion" as const;
+  // The original percussion follows the garden's shared rhythm orbit; any other has its own, so
+  // several percussion instruments play different patterns rather than the same hits
+  private orbit = this.config.id === "percussion" ? null : startOrbit(this.config.id, "percussion");
   private prevX = 0.5;
   private pending = { kick: false, snare: false, hat: false };
   private kick = new Tone.MembraneSynth({ pitchDecay: 0.04, octaves: 6, envelope: { attack: 0.001, decay: 0.35, sustain: 0 } }).connect(
@@ -36,6 +40,10 @@ export class PercussionInstrument extends InstrumentBase {
 
   protected applyVoice(_a: ApplyContext) {}
 
+  setListener(p: Point, seq: Sequence) {
+    if (this.orbit) aim(this.orbit, p, seq);
+  }
+
   start() {}
 
   stop() {}
@@ -44,13 +52,14 @@ export class PercussionInstrument extends InstrumentBase {
     for (const node of [this.kick, this.snare, this.hat, this.hatFilter]) node.dispose();
   }
 
-  tick({ time, step, sixteenth, structure: s, x }: TickContext) {
+  protected play({ time, step, sixteenth, structure: s, x: sharedX }: TickContext) {
     if (this.silent) {
-      // Keep the orbit's place, drop what was waiting, so unmuting doesn't fire a stale burst
-      this.prevX = x;
+      // Keep the rhythm's place, drop what was waiting, so unmuting doesn't fire a stale burst
+      if (!this.orbit) this.prevX = sharedX;
       this.pending = { kick: false, snare: false, hat: false };
       return;
     }
+    const x = this.orbit ? this.orbit.step() : sharedX;
     if (this.prevX < 0.5 && x >= 0.5) this.pending.kick = true;
     if (Math.abs(x - this.prevX) > 0.6) this.pending.snare = true;
     if (this.prevX < 0.8 && x >= 0.8) this.pending.hat = true;

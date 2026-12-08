@@ -28,9 +28,13 @@ export interface GardenSettings {
   root: number; // pitch class, 0 = C
   volume: number; // dB
   instruments: InstrumentConfig[];
+  /** Light trades some richness for less CPU: a shorter reverb, fewer voices, a cheaper output stage. */
+  quality: Quality;
   /** By instrument id. */
   muted: Record<string, boolean>;
 }
+
+export type Quality = "standard" | "light";
 
 export interface GardenState {
   lambda: number;
@@ -59,6 +63,7 @@ const LOOK_AHEAD_S = 0.2;
 // Reverb tail length. A convolution reverb costs roughly in proportion to its length, and it is
 // the largest steady load on the audio thread, so this is shorter than the 7 s it started at.
 const REVERB_DECAY_S = 4.5;
+const LIGHT_REVERB_DECAY_S = 2;
 // A removed instrument's strip fades in 50 ms; its nodes are freed a little after
 const RETIRE_DELAY_MS = 600;
 
@@ -81,7 +86,7 @@ export class ChaoticGarden {
   private built = false;
   private playing = false;
   /** What the audio graph currently reflects, so an update only touches what changed. */
-  private applied: { tempo?: number; volume?: number; structure?: number; root?: number } = {};
+  private applied: { tempo?: number; volume?: number; structure?: number; root?: number; light?: boolean } = {};
   private lastApply = 0;
   private applyTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -89,12 +94,22 @@ export class ChaoticGarden {
   private master!: Tone.Volume;
   private clipper!: Tone.WaveShaper;
   private reverbReturn!: Tone.Gain;
+  private reverb!: Tone.Reverb;
   private instruments: Instrument[] = [];
   private bus!: Bus;
   private host!: Host;
 
-  constructor(settings: GardenSettings) {
+  /** `offline`: render inside the current offline context instead of making a live one (for measuring load). */
+  constructor(
+    settings: GardenSettings,
+    private readonly options: { offline?: boolean } = {},
+  ) {
     this.settings = settings;
+  }
+
+  /** Resolves once the reverb's impulse response exists. Only meaningful after start(). */
+  get ready(): Promise<void> {
+    return this.built ? this.reverb.ready : Promise.resolve();
   }
 
   /** Display names by instrument id, for labelling MIDI tracks. */
@@ -112,7 +127,7 @@ export class ChaoticGarden {
   }
 
   async start() {
-    if (!this.built) Tone.setContext(new Tone.Context({ latencyHint: LATENCY_HINT, lookAhead: LOOK_AHEAD_S }));
+    if (!this.built && !this.options.offline) Tone.setContext(new Tone.Context({ latencyHint: LATENCY_HINT, lookAhead: LOOK_AHEAD_S }));
     await Tone.start();
     if (!this.built) this.build();
     this.applySettings();
@@ -126,6 +141,11 @@ export class ChaoticGarden {
     Tone.getTransport().stop();
     for (const i of this.instruments) i.stop();
     this.playing = false;
+  }
+
+  /** The audio context, once built, for measuring load. */
+  get audioContext(): BaseAudioContext | null {
+    return this.built ? Tone.getContext().rawContext : null;
   }
 
   /** The node to tap for recording. */
@@ -159,13 +179,15 @@ export class ChaoticGarden {
     // Output safety for high resonance and distortion: a limiter catches peaks, then a
     // soft clipper rounds off anything left (unity gain at normal levels, never above -1 dBFS)
     this.clipper = new Tone.WaveShaper((x) => 0.89 * Math.tanh(x / 0.89), 4096).toDestination();
-    this.clipper.oversample = "2x";
+    const light = this.settings.quality === "light";
+    this.applied.light = light;
+    this.clipper.oversample = light ? "none" : "2x";
     const limiter = new Tone.Limiter(-3).connect(this.clipper);
     this.master = new Tone.Volume(this.settings.volume).connect(limiter);
 
     // Shared effects, fed by each instrument's sends. The delay's echoes also get some reverb.
     this.reverbReturn = new Tone.Gain(1).connect(this.master);
-    const reverb = new Tone.Reverb({ decay: REVERB_DECAY_S, wet: 1 }).connect(this.reverbReturn);
+    const reverb = (this.reverb = new Tone.Reverb({ decay: light ? LIGHT_REVERB_DECAY_S : REVERB_DECAY_S, wet: 1 }).connect(this.reverbReturn));
     const delay = new Tone.FeedbackDelay({ delayTime: "8n.", feedback: 0.35, wet: 1 }).connect(this.master);
     delay.connect(new Tone.Gain(0.3).connect(reverb));
 
@@ -236,20 +258,25 @@ export class ChaoticGarden {
     this.applyTimer = undefined;
     this.lastApply = performance.now();
     const { tempo, volume, structure, root } = this.settings;
+    const light = this.settings.quality === "light";
     const was = this.applied;
     const structureChanged = structure !== was.structure;
     const tempoChanged = tempo !== was.tempo;
 
     if (tempoChanged) Tone.getTransport().bpm.rampTo(tempo, 0.3);
     if (volume !== was.volume) this.master.volume.rampTo(volume, 0.1);
+    if (light !== this.applied.light) {
+      this.reverb.decay = light ? LIGHT_REVERB_DECAY_S : REVERB_DECAY_S; // regenerates its impulse response
+      this.clipper.oversample = light ? "none" : "2x";
+    }
     if (structureChanged) this.reverbReturn.gain.rampTo(lerp(1.5, 0.55, structure), 0.5);
 
-    const context = { structure, tempo, root, structureChanged, tempoChanged, rootChanged: root !== was.root };
+    const context = { structure, tempo, root, structureChanged, tempoChanged, rootChanged: root !== was.root, light };
     for (const i of this.instruments) {
       if (this.joining.delete(i)) i.apply({ ...context, structureChanged: true, tempoChanged: true, rootChanged: true, jump: true });
       else i.apply(context);
     }
-    this.applied = { tempo, volume, structure, root };
+    this.applied = { tempo, volume, structure, root, light };
   }
 
   private tick(time: number) {

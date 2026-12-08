@@ -3,6 +3,10 @@ import {
   cutoffToFrequency,
   DEFAULT_MELODY_VOICE,
   DEFAULT_MIX,
+  DEFAULT_NOISE_VOICE,
+  NOISE_COLORS,
+  type NoiseColor,
+  type NoiseVoice,
   ENVELOPE_SCALE_RANGE,
   FILTER_TYPES,
   LAYER_LABELS,
@@ -45,20 +49,24 @@ interface Props {
   instruments: InstrumentConfig[];
   onChange: (instruments: InstrumentConfig[]) => void;
   onRemove: (id: string) => void;
+  onMove: (id: string, by: -1 | 1) => void;
   /** Structure (0..1), which sets the base attack and release times the envelope scales. */
   structure: number;
 }
 
 /** One collapsible strip per instrument. */
-export function MixerPanel({ instruments, onChange, onRemove, structure }: Props) {
+export function MixerPanel({ instruments, onChange, onRemove, onMove, structure }: Props) {
   return (
     <div className="mixer">
       {instruments.length === 0 && <p className="hint">No instruments. Add one with the + buttons above.</p>}
-      {instruments.map((inst) => (
+      {instruments.map((inst, index) => (
         <Strip
           key={inst.id}
           inst={inst}
           structure={structure}
+          canMoveUp={index > 0}
+          canMoveDown={index < instruments.length - 1}
+          onMove={(by) => onMove(inst.id, by)}
           onRemove={() => onRemove(inst.id)}
           onChange={(next) => onChange(instruments.map((i) => (i.id === inst.id ? next : i)))}
         />
@@ -71,25 +79,50 @@ interface StripProps {
   inst: InstrumentConfig;
   structure: number;
   onRemove: () => void;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  onMove: (by: -1 | 1) => void;
   onChange: (inst: InstrumentConfig) => void;
 }
 
 /** One instrument's strip: synth (melody), filter, effect and level. */
-function Strip({ inst, structure, onRemove, onChange }: StripProps) {
+function Strip({ inst, structure, onRemove, canMoveUp, canMoveDown, onMove, onChange }: StripProps) {
   const layer = inst.type;
   const c = inst.mix;
   const isMelody = layer === "melody";
   const melodyVoice = inst.voice ?? DEFAULT_MELODY_VOICE;
+  const noise = inst.noise ?? DEFAULT_NOISE_VOICE;
+  const setNoise = (patch: Partial<NoiseVoice>) => onChange({ ...inst, noise: { ...noise, ...patch } });
   const set = (patch: Partial<ChannelMix>) => onChange({ ...inst, mix: { ...c, ...patch } });
   const setVoice = (patch: Partial<MelodyVoice>) => onChange({ ...inst, voice: { ...melodyVoice, ...patch } });
-  const changed = !sameAs(withoutVolume(c), withoutVolume(DEFAULT_MIX[layer])) || (isMelody && !sameAs(melodyVoice, DEFAULT_MELODY_VOICE));
-  const reset = () => onChange({ ...inst, mix: { ...DEFAULT_MIX[layer], volume: c.volume }, ...(isMelody ? { voice: DEFAULT_MELODY_VOICE } : {}) });
+  const isNoise = layer === "noise";
+  const changed =
+    !sameAs(withoutVolume(c), withoutVolume(DEFAULT_MIX[layer])) ||
+    (isMelody && !sameAs(melodyVoice, DEFAULT_MELODY_VOICE)) ||
+    (isNoise && !sameAs(noise, DEFAULT_NOISE_VOICE)) ||
+    inst.structure !== 0 ||
+    inst.timing !== 0 ||
+    inst.octave !== 0;
+  const reset = () =>
+    onChange({
+      ...inst,
+      mix: { ...DEFAULT_MIX[layer], volume: c.volume },
+      structure: 0,
+      timing: 0,
+      octave: 0,
+      ...(isMelody ? { voice: DEFAULT_MELODY_VOICE } : {}),
+      ...(isNoise ? { noise: DEFAULT_NOISE_VOICE } : {}),
+    });
   return (
         <details className={`strip layer-${layer}`}>
           <summary>
             <span className="strip-dot" />
             <span className="strip-name">{inst.name}</span>
             <span className="strip-summary">
+              {isNoise && <span className="strip-fx">{noise.color}</span>}
+              {!isMelody && inst.octave !== 0 && <span className="strip-fx">{`Octave ${inst.octave > 0 ? "+" : "−"}${Math.abs(inst.octave)}`}</span>}
+              {inst.structure !== 0 && <span className="strip-fx">Own structure</span>}
+              {inst.timing !== 0 && <span className="strip-fx">Timing</span>}
               {isMelody && melodyVoice.waveform !== "Auto" && <span className="strip-fx">{melodyVoice.waveform}</span>}
               {isMelody && melodyVoice.octave !== 0 && <span className="strip-fx">{`Octave ${melodyVoice.octave > 0 ? "+" : "−"}${Math.abs(melodyVoice.octave)}`}</span>}
               {isMelody && (melodyVoice.attack !== 0 || melodyVoice.decay !== 0 || melodyVoice.sustain !== DEFAULT_MELODY_VOICE.sustain || melodyVoice.release !== 0) && (
@@ -113,10 +146,76 @@ function Strip({ inst, structure, onRemove, onChange }: StripProps) {
               onBlur={() => !inst.name.trim() && onChange({ ...inst, name: LAYER_LABELS[inst.type] })}
             />
           </label>
+          <Slider
+            label="Structure"
+            value={inst.structure}
+            min={-1}
+            max={1}
+            step={0.01}
+            format={(v) => (Math.abs(v) < 0.005 ? "Follows" : `${v > 0 ? "+" : "−"}${Math.round(Math.abs(v) * 100)}%`)}
+            ends={["Looser", "Tighter"]}
+            hint="Added to the main Musical structure, for this instrument only"
+            onChange={(structure) => onChange({ ...inst, structure })}
+          />
+          <Slider
+            label="Timing"
+            value={inst.timing}
+            min={-1}
+            max={1}
+            step={0.01}
+            format={(v) => (Math.abs(v) < 0.005 ? "On the beat" : `${Math.round(Math.abs(v) * 50)}% ${v < 0 ? "early" : "late"}`)}
+            ends={["Pushing", "Laid back"]}
+            hint="Shifts every note by up to half a sixteenth"
+            onChange={(timing) => onChange({ ...inst, timing })}
+          />
+          {(layer === "bass" || layer === "texture") && (
+            <Slider
+              label="Octave"
+              value={inst.octave}
+              min={OCTAVE_RANGE[0]}
+              max={OCTAVE_RANGE[1]}
+              step={1}
+              format={formatOctave}
+              ends={["Lower", "Higher"]}
+              hint={layer === "texture" ? "Moves the grains (not the drone)" : undefined}
+              onChange={(octave) => onChange({ ...inst, octave })}
+            />
+          )}
+          <div className="row even">
+            <button className="secondary" disabled={!canMoveUp} onClick={() => onMove(-1)} title="Move up the list">
+              ▲ Move up
+            </button>
+            <button className="secondary" disabled={!canMoveDown} onClick={() => onMove(1)} title="Move down the list">
+              ▼ Move down
+            </button>
+          </div>
           <button className="secondary" onClick={onRemove}>
             Remove {inst.name || LAYER_LABELS[inst.type]}
           </button>
         </fieldset>
+
+        {isNoise && (
+          <fieldset className="strip-group">
+            <legend>Noise</legend>
+            <Select
+              label="Colour"
+              value={noise.color}
+              options={NOISE_COLORS.map((n) => ({ value: n as NoiseColor, label: n === "Brown" ? "Brown (deep rumble)" : n === "Pink" ? "Pink (natural, like rain)" : "White (bright hiss)" }))}
+              onChange={(color) => setNoise({ color })}
+            />
+            <Slider
+              label="Movement"
+              value={noise.movement}
+              min={0}
+              max={1}
+              step={0.01}
+              format={(v) => (v === 0 ? "Steady" : pct(v))}
+              ends={["Steady", "Sweeping"]}
+              hint="How far the garden's orbit sweeps its brightness and swells its level"
+              onChange={(movement) => setNoise({ movement })}
+            />
+          </fieldset>
+        )}
 
             {isMelody && (
               <fieldset className="strip-group">

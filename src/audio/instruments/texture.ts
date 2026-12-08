@@ -2,7 +2,8 @@ import * as Tone from "tone";
 import { degreeToMidi } from "../scales";
 import { InstrumentBase } from "./base";
 import type { ApplyContext, TickContext } from "./types";
-import { clamp01, lerp, midiToFreq } from "./util";
+import type { Point, Sequence } from "../../engine/lyapunov";
+import { aim, clamp01, foldToCeiling, lerp, midiToFreq, startOrbit } from "./util";
 
 /** A drone and a grain cloud that brighten and thicken with chaos. */
 export class TextureInstrument extends InstrumentBase {
@@ -20,16 +21,13 @@ export class TextureInstrument extends InstrumentBase {
     volume: -4,
   }).connect(this.channel.input);
 
-  constructor(...args: ConstructorParameters<typeof InstrumentBase>) {
-    super(...args);
-    this.grains.maxPolyphony = 16;
-  }
-
   // Free-form: washy and present. Melodic: a quiet bed.
   protected baseDb(structure: number) {
     return lerp(-6, -16, structure);
   }
 
+  // Like the percussion: the original follows the shared rhythm orbit, others have their own
+  private orbit = this.config.id === "texture" ? null : startOrbit(this.config.id, "texture");
   private playing = false;
   private sounding = false;
   private stopTimer: ReturnType<typeof setTimeout> | undefined;
@@ -63,8 +61,13 @@ export class TextureInstrument extends InstrumentBase {
     this.sounding = false;
   }
 
+  setListener(p: Point, seq: Sequence) {
+    if (this.orbit) aim(this.orbit, p, seq);
+  }
+
   protected applyVoice(a: ApplyContext) {
     this.syncSound();
+    this.grains.maxPolyphony = a.light ? 8 : 16;
     if (!a.rootChanged) return;
     const droneRoot = midiToFreq(36 + a.root);
     this.drone.frequency.rampTo(droneRoot, 1);
@@ -90,15 +93,16 @@ export class TextureInstrument extends InstrumentBase {
     this.grains.releaseAll();
   }
 
-  tick({ time, step, sixteenth, structure: s, chaos, root, scale, lambda, chaosAmount, x }: TickContext) {
+  protected play({ time, step, sixteenth, structure: s, chaos, root, scale, lambda, chaosAmount, x: sharedX }: TickContext) {
     if (this.silent) return;
+    const x = this.orbit ? this.orbit.step() : sharedX;
     const brightness = clamp01((lambda + 0.6) / 1.2);
     this.droneFilter.frequency.rampTo(lerp(180, 2200, brightness) * (0.8 + x * 0.4), sixteenth * 2, time);
     this.drone.spread = lerp(10, 60, chaosAmount);
     this.windGain.gain.rampTo(chaosAmount * lerp(0.25, 0.08, s), sixteenth * 4, time);
     this.windFilter.frequency.rampTo(300 + x * 3000, sixteenth, time);
     if (Math.random() < chaosAmount * 0.5 + chaos * 0.1) {
-      const note = degreeToMidi(Math.floor(Math.random() * scale.length * 2), scale, root, 6);
+      const note = foldToCeiling(degreeToMidi(Math.floor(Math.random() * scale.length * 2), scale, root, 6 + this.config.octave));
       const offset = Math.random() * sixteenth;
       const velocity = 0.2 + Math.random() * 0.3;
       this.grains.triggerAttackRelease(midiToFreq(note), 0.05, time + offset, velocity);

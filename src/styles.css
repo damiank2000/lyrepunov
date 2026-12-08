@@ -165,7 +165,7 @@ body {
 
 .layer-row {
   display: grid;
-  grid-template-columns: 118px 1fr 48px;
+  grid-template-columns: 118px 28px 1fr 48px;
   align-items: center;
   gap: 10px;
 }
@@ -805,4 +805,74 @@ input:focus-visible {
   font-size: 12px;
   color: var(--muted);
   margin-right: 2px;
+}
+
+.layer-noise {
+  --c: var(--noise, #9aa4b2);
+}
+
+.solo {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  width: 28px;
+  padding: 6px 0;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.solo.on {
+  background: var(--c);
+  border-color: var(--c);
+  color: #000;
+}
+
+.load-meter {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.load-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.load-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.4s;
+}
+
+.load-busy .load-bar > span {
+  background: #e0a030;
+}
+
+.load-too-heavy .load-bar > span {
+  background: #e05050;
+}
+
+.load-meter output {
+  min-width: 4.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.load-meter .secondary {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.load-note {
+  grid-column: 1 / -1;
+  margin: 0;
 }

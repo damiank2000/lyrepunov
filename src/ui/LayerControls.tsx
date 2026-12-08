@@ -10,6 +10,8 @@ interface Props {
   garden: ChaoticGarden;
   muted: Record<string, boolean>;
   instruments: InstrumentConfig[];
+  solo: Record<string, boolean>;
+  onSolo: (id: string) => void;
   onToggle: (id: string) => void;
   onVolume: (id: string, volume: number) => void;
   onAdd: (type: Layer) => void;
@@ -19,11 +21,12 @@ interface Props {
  * One row per instrument: a button that flashes when it plays and mutes it
  * when clicked, and its volume fader (all the way down is silent).
  */
-export function LayerControls({ garden, muted, instruments, onToggle, onVolume, onAdd }: Props) {
+export function LayerControls({ garden, muted, instruments, solo, onSolo, onToggle, onVolume, onAdd }: Props) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   // The animation loop outlives renders, so it reads the current list from here
   const ids = useRef<string[]>([]);
   ids.current = instruments.map((i) => i.id);
+  const anySolo = instruments.some((i) => solo[i.id]);
 
   useEffect(() => {
     let frame = 0;
@@ -48,7 +51,7 @@ export function LayerControls({ garden, muted, instruments, onToggle, onVolume, 
     <div className="layers">
       {instruments.map(({ id, type, name, mix }) => {
         const volume = mix.volume;
-        const silent = muted[id] || volume <= VOLUME_OFF;
+        const silent = muted[id] || volume <= VOLUME_OFF || (anySolo && !solo[id]);
         return (
           <div key={id} className={`layer-row layer-${type}${silent ? " silent" : ""}`}>
             <button
@@ -60,6 +63,14 @@ export function LayerControls({ garden, muted, instruments, onToggle, onVolume, 
             >
               <span className="led" />
               {name}
+            </button>
+            <button
+              className={`solo${solo[id] ? " on" : ""}`}
+              aria-pressed={!!solo[id]}
+              title={solo[id] ? `Stop soloing ${name}` : `Solo ${name}: hear only this`}
+              onClick={() => onSolo(id)}
+            >
+              S
             </button>
             <input
               type="range"

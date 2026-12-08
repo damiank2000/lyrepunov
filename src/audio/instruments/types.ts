@@ -54,6 +54,8 @@ export interface ApplyContext {
   structureChanged: boolean;
   tempoChanged: boolean;
   rootChanged: boolean;
+  /** Light quality: fewer voices, for slower devices. */
+  light: boolean;
   /** A new instrument's first apply: set levels at once rather than ramping to them. */
   jump?: boolean;
 }

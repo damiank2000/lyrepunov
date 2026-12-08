@@ -2,7 +2,7 @@ import * as Tone from "tone";
 import { degreeToMidi } from "../scales";
 import { InstrumentBase } from "./base";
 import type { ApplyContext, TickContext } from "./types";
-import { lerp, midiToFreq, startOffset } from "./util";
+import { foldToCeiling, lerp, midiToFreq, startOffset } from "./util";
 
 /** Loops the attractor's cycle; in chaotic regions it holds the root. */
 export class BassInstrument extends InstrumentBase {
@@ -34,14 +34,14 @@ export class BassInstrument extends InstrumentBase {
     this.synth.dispose();
   }
 
-  tick({ time, step, sixteenth, structure: s, root, scale, cycle, harmony }: TickContext) {
+  protected play({ time, step, sixteenth, structure: s, root, scale, cycle, harmony }: TickContext) {
     const every = s > 0.66 ? 4 : s > 0.33 ? 8 : 16;
     if (step % every !== 0) return;
     const degree = cycle.length ? Math.floor(cycle[this.count % cycle.length] * scale.length) : 0;
     this.count++;
     harmony.chordRoot = degree; // melodies follow it even while the bass is silent
     if (this.silent) return;
-    const note = degreeToMidi(degree, scale, root, 1);
+    const note = foldToCeiling(degreeToMidi(degree, scale, root, 1 + this.config.octave));
     const length = sixteenth * every * lerp(0.95, 0.6, s);
     const velocity = lerp(0.6, 0.9, s);
     this.synth.triggerAttackRelease(midiToFreq(note), length, time, velocity);

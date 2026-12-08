@@ -1,9 +1,13 @@
 /** Per-layer mixer and melody voice settings. Pure data, shared by the audio engine, UI and saved gardens. */
 
-export type Layer = "bass" | "melody" | "percussion" | "texture";
-export const LAYERS: Layer[] = ["bass", "melody", "percussion", "texture"];
+/** The kinds of instrument. (Named Layer from when these were four fixed layers.) */
+export type Layer = "bass" | "melody" | "percussion" | "texture" | "noise";
+export const LAYERS: Layer[] = ["bass", "melody", "percussion", "texture", "noise"];
+/** The four that every garden had before instruments were a list; version 1 gardens hold exactly these. */
+export type LegacyLayer = Exclude<Layer, "noise">;
+export const LEGACY_LAYERS: LegacyLayer[] = ["bass", "melody", "percussion", "texture"];
 /** What each type is called by default. */
-export const LAYER_LABELS: Record<Layer, string> = { bass: "Bass", melody: "Melody", percussion: "Percussion", texture: "Texture" };
+export const LAYER_LABELS: Record<Layer, string> = { bass: "Bass", melody: "Melody", percussion: "Percussion", texture: "Texture", noise: "Noise" };
 
 export const CHARACTERS = ["None", "Chorus", "Phaser", "Distortion", "Bitcrusher", "Auto-filter"] as const;
 export type Character = (typeof CHARACTERS)[number];
@@ -33,7 +37,7 @@ export interface ChannelMix {
   amount: number; // 0..1
 }
 
-export type Mix = Record<Layer, ChannelMix>;
+export type Mix = Record<LegacyLayer, ChannelMix>;
 
 export const WAVEFORMS = ["Auto", "Sawtooth", "Square", "Pulse"] as const;
 export type Waveform = (typeof WAVEFORMS)[number];
@@ -72,12 +76,24 @@ const flat: ChannelMix = {
   amount: 0.5,
 };
 
-export const DEFAULT_MIX: Mix = {
+export const DEFAULT_MIX: Record<Layer, ChannelMix> = {
   bass: { ...flat, reverb: 0.05 },
   melody: { ...flat, reverb: 0.45, delay: 0.3 },
   percussion: { ...flat, reverb: 0.12 },
   texture: { ...flat, reverb: 0.8, delay: 0.15 },
+  noise: { ...flat, reverb: 0.3 },
 };
+
+export const NOISE_COLORS = ["Brown", "Pink", "White"] as const;
+export type NoiseColor = (typeof NOISE_COLORS)[number];
+
+/** The noise instrument's sound. */
+export interface NoiseVoice {
+  color: NoiseColor;
+  /** 0..1: how far the running orbit sweeps the noise's brightness and swells its level. 0 is a steady bed. */
+  movement: number;
+}
+export const DEFAULT_NOISE_VOICE: NoiseVoice = { color: "Brown", movement: 0.5 };
 
 export const OCTAVE_RANGE = [-2, 2] as const;
 
@@ -162,8 +178,13 @@ export function sanitizeChannelMix(data: unknown, d: ChannelMix): ChannelMix {
 export function sanitizeMix(data: unknown): Mix {
   const o = obj(data);
   const mix = {} as Mix;
-  for (const layer of LAYERS) mix[layer] = sanitizeChannelMix(o[layer], DEFAULT_MIX[layer]);
+  for (const layer of LEGACY_LAYERS) mix[layer] = sanitizeChannelMix(o[layer], DEFAULT_MIX[layer]);
   return mix;
+}
+
+export function sanitizeNoiseVoice(data: unknown): NoiseVoice {
+  const o = obj(data);
+  return { color: oneOf(NOISE_COLORS, o.color, DEFAULT_NOISE_VOICE.color), movement: num(o.movement, 0, 1, DEFAULT_NOISE_VOICE.movement) };
 }
 
 export function sanitizeMelodyVoice(data: unknown): MelodyVoice {
@@ -192,24 +213,45 @@ export interface InstrumentConfig {
   type: Layer;
   name: string;
   mix: ChannelMix;
+  /**
+   * Added to the garden's Structure for this instrument (-1..1, the sum clamped to 0..1), so one
+   * instrument can be looser or tighter than the rest. 0 follows Structure.
+   */
+  structure: number;
+  /** Plays early (-1) or late (+1) by up to half a sixteenth note. */
+  timing: number;
+  /** Whole octaves, -2..+2. Used by bass and texture; a melody's is in its voice. */
+  octave: number;
   /** Melody instruments only. */
   voice?: MelodyVoice;
+  /** Noise instruments only. */
+  noise?: NoiseVoice;
 }
 
 export const MAX_NAME_LENGTH = 24;
 
 /** A new instrument of `type` with default settings. */
 export function newInstrument(type: Layer, id: string, name = LAYER_LABELS[type]): InstrumentConfig {
-  return { id, type, name, mix: DEFAULT_MIX[type], ...(type === "melody" ? { voice: DEFAULT_MELODY_VOICE } : {}) };
+  return {
+    id,
+    type,
+    name,
+    mix: DEFAULT_MIX[type],
+    structure: 0,
+    timing: 0,
+    octave: 0,
+    ...(type === "melody" ? { voice: DEFAULT_MELODY_VOICE } : {}),
+    ...(type === "noise" ? { noise: DEFAULT_NOISE_VOICE } : {}),
+  };
 }
 
 /** The garden every new session starts with: one of each type. Their ids are the old layer names. */
-export const DEFAULT_INSTRUMENTS: InstrumentConfig[] = LAYERS.map((type) => newInstrument(type, type));
+export const DEFAULT_INSTRUMENTS: InstrumentConfig[] = LEGACY_LAYERS.map((type) => newInstrument(type, type));
 
 /** Gardens saved before instruments were a list had one mix per layer and one melody voice. */
 export function instrumentsFromLegacy(mix: unknown, melodyVoice: unknown): InstrumentConfig[] {
   const m = sanitizeMix(mix);
-  return LAYERS.map((type) => ({
+  return LEGACY_LAYERS.map((type) => ({
     ...newInstrument(type, type),
     mix: m[type],
     ...(type === "melody" ? { voice: sanitizeMelodyVoice(melodyVoice) } : {}),
@@ -256,7 +298,11 @@ export function sanitizeInstruments(data: unknown): InstrumentConfig[] {
       type,
       name: name || LAYER_LABELS[type],
       mix: sanitizeChannelMix(o.mix, DEFAULT_MIX[type]),
+      structure: num(o.structure, -1, 1, 0),
+      timing: num(o.timing, -1, 1, 0),
+      octave: Math.round(num(o.octave, OCTAVE_RANGE[0], OCTAVE_RANGE[1], 0)),
       ...(type === "melody" ? { voice: sanitizeMelodyVoice(o.voice) } : {}),
+      ...(type === "noise" ? { noise: sanitizeNoiseVoice(o.noise) } : {}),
     });
   }
   return out.length ? out : DEFAULT_INSTRUMENTS;

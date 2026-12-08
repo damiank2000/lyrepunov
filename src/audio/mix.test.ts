@@ -16,11 +16,14 @@ import {
   MAX_INSTRUMENTS,
 } from "./mix";
 
+// Gardens saved before instruments were a list had these four layers only
+const { noise: _noise, ...LEGACY_DEFAULT_MIX } = DEFAULT_MIX;
+
 describe("sanitizeMix", () => {
   it("returns the default mix for missing or junk data", () => {
-    expect(sanitizeMix(undefined)).toEqual(DEFAULT_MIX);
-    expect(sanitizeMix("junk")).toEqual(DEFAULT_MIX);
-    expect(sanitizeMix({ bass: null })).toEqual(DEFAULT_MIX);
+    expect(sanitizeMix(undefined)).toEqual(LEGACY_DEFAULT_MIX);
+    expect(sanitizeMix("junk")).toEqual(LEGACY_DEFAULT_MIX);
+    expect(sanitizeMix({ bass: null })).toEqual(LEGACY_DEFAULT_MIX);
   });
 
   it("keeps valid values and fixes invalid ones per field", () => {
@@ -191,5 +194,17 @@ describe("addableInstrument", () => {
 
   it("is limited to a modest number of instruments", () => {
     expect(MAX_INSTRUMENTS).toBe(8);
+  });
+});
+
+describe("load meter", () => {
+  it("calls a low reading comfortable, a high one busy, and a very high one too heavy", async () => {
+    const { loadLevel } = await import("./loadMeter");
+    expect(loadLevel(0.3)).toBe("comfortable");
+    expect(loadLevel(0.5)).toBe("comfortable");
+    expect(loadLevel(0.75)).toBe("busy");
+    expect(loadLevel(1.2)).toBe("busy");
+    expect(loadLevel(1.25)).toBe("too heavy");
+    expect(loadLevel(2.5)).toBe("too heavy");
   });
 });

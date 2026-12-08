@@ -1,10 +1,10 @@
 import * as Tone from "tone";
-import { Orbit, type Point, type Sequence } from "../../engine/lyapunov";
+import type { Point, Sequence } from "../../engine/lyapunov";
 import { DEFAULT_MELODY_VOICE, melodyEnvelope, type MelodyVoice, type Waveform } from "../mix";
 import { melodyMidi } from "../scales";
 import { InstrumentBase } from "./base";
 import type { ApplyContext, TickContext } from "./types";
-import { lerp, midiToFreq, startOffset } from "./util";
+import { aim, lerp, midiToFreq, startOrbit } from "./util";
 
 // Melody oscillators for each waveform ("Auto" is chosen by Structure), and level
 // trims, measured so each sounds about as loud as the soft default (brighter
@@ -14,13 +14,14 @@ const WAVE_OSCILLATOR = {
   Square: { type: "square" },
   Pulse: { type: "pulse", width: 0.2 },
 } as const;
+const LIGHT_POLYPHONY = 6;
 const WAVE_TRIM_DB: Record<Waveform, number> = { Auto: 0, Sawtooth: -1, Square: -5.5, Pulse: -3.5 };
 
 /** Notes chosen from a running orbit; Structure limits leaps and steers toward chord tones. */
 export class MelodyInstrument extends InstrumentBase {
   readonly type = "melody" as const;
   // A second melody starts elsewhere in its orbit, so the two don't play the same notes
-  private orbit = Object.assign(new Orbit(3.4, 3.4, [0, 1]), { x: this.startX() });
+  private orbit = startOrbit(this.config.id, "melody");
   private degree = 7;
   private appliedVoice: MelodyVoice | undefined;
   // Each voice has its own filter, so every note can open and close it (the envelope)
@@ -31,18 +32,8 @@ export class MelodyInstrument extends InstrumentBase {
     filterEnvelope: { attack: 0.005, decay: 0.3, sustain: 0.1, release: 0.8, baseFrequency: 20000, octaves: 0 },
   }).connect(this.channel.input);
 
-  private startX() {
-    const offset = startOffset(this.config.id, "melody");
-    return offset === 0 ? 0.5 : 0.1 + offset * 0.8;
-  }
-
   private get voice() {
     return this.config.voice ?? DEFAULT_MELODY_VOICE;
-  }
-
-  constructor(...args: ConstructorParameters<typeof InstrumentBase>) {
-    super(...args);
-    this.synth.maxPolyphony = 12;
   }
 
   protected baseDb() {
@@ -50,12 +41,11 @@ export class MelodyInstrument extends InstrumentBase {
   }
 
   setListener(p: Point, seq: Sequence) {
-    this.orbit.a = p.a;
-    this.orbit.b = p.b;
-    this.orbit.seq = seq;
+    aim(this.orbit, p, seq);
   }
 
-  protected applyVoice({ structure: s, structureChanged }: ApplyContext) {
+  protected applyVoice({ structure: s, structureChanged, light }: ApplyContext) {
+    this.synth.maxPolyphony = light ? LIGHT_POLYPHONY : 12;
     const voice = this.voice;
     if (!structureChanged && voice === this.appliedVoice) return;
     this.appliedVoice = voice;
@@ -84,7 +74,7 @@ export class MelodyInstrument extends InstrumentBase {
     this.synth.dispose();
   }
 
-  tick({ time, step, sixteenth, structure: s, chaos, root, scale, harmony }: TickContext) {
+  protected play({ time, step, sixteenth, structure: s, chaos, root, scale, harmony }: TickContext) {
     const every = s > 0.5 ? 2 : 4;
     if (step % every !== 0 || this.silent) return;
     const mx = this.orbit.step();

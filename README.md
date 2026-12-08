@@ -50,6 +50,7 @@ key press, so nothing sounds until you do.
 | **Musical structure** (Free-form → Melodic) | Free-form is ambient: washy, sparse, loose timing, soft tones. Melodic is rhythmic: drier, stepwise melodies on chord tones, drums locked to the beat |
 | **Scale** and **Key** | Every pitched note is drawn from this scale |
 | **Volume** | Master level |
+| **Audio quality** | **Standard**, or **Light** for phones and busy computers: a 2 s reverb instead of 4.5 s, fewer simultaneous voices, and a cheaper output stage. The choice is remembered on this device, not saved in gardens |
 | **Evolution** | Whether the listener wanders while playing, and how fast |
 
 Each instrument has a row with a button and a volume fader. The button flashes
@@ -68,10 +69,27 @@ fades out at once. Each instrument has its own mixer strip, and a melody has its
 own voice (waveform, octave, envelopes), so two melodies can sit in different
 octaves with different sounds. The limit is there because each instrument costs
 audio CPU, which matters on phones; it can be raised if it proves too tight.
-A second melody or bass starts from a different place in its orbit or cycle, so
-it doesn't just double the first; extra percussion and textures share the same
-rhythm orbit, so they hit together, differing only in their sound and small
-random touches.
+Any extra instrument has its own running orbit (or, for a bass, starts partway
+round the cycle), so it doesn't just double the original. The original
+percussion and texture follow the garden's shared rhythm orbit.
+
+There is a fifth type, **Noise**, which isn't in the starting garden: a bed of
+brown, pink or white noise whose brightness and level drift with its own orbit
+(see the Mixer section). Brown is a deep rumble, pink is natural like rain, and
+white is a bright hiss.
+
+Next to each fader, **S** solos an instrument: while any are soloed only they
+are heard, whatever else is playing. Like mute, solo is a listening preference
+and isn't saved with a garden. Each strip in the Mixer can move its instrument
+up or down the list.
+
+**Measure audio load** (under the rows) renders a few seconds of the garden as
+it is playing right now, offline, and times it. It reports the cost as a share of
+one CPU core on *this* device, so a slow phone reads higher than a fast PC.
+"Comfortable" is under 75%, "busy" up to 125%, and above that it is probably too
+much. These are rough guides: the figure runs high (see Design decisions), so a
+garden can play cleanly at a reading over 100%. Muted instruments don't count.
+Measuring takes a few seconds and the sound carries on while it does.
 
 ### Mixer
 
@@ -79,6 +97,14 @@ Each instrument has a collapsible strip, starting with its **Name** and a
 **Remove** button. A collapsed strip shows badges for its
 active waveform, sweep or effect, and a dot if it differs from the default.
 
+- **Instrument** (every type): the **Name**, a **Structure** offset (-100% to
+  +100%, added to the main Musical structure so this one instrument can be looser
+  or tighter than the rest), **Timing** (up to half a sixteenth early or late),
+  **Octave** (bass, and the texture's grains), **Move up / down** and **Remove**.
+- **Noise** (Noise only): **Colour** (brown, pink, white) and **Movement**: how
+  far the orbit sweeps the noise's brightness (up to ±3 octaves) and swells its
+  level. At 0 it's a steady bed. Structure sets the pace: long drifts in
+  Free-form, quicker moves in Melodic.
 - **Synth** (Melody only): **Waveform** — Auto (sine or triangle, chosen by
   Structure), Sawtooth, Square or Pulse; **Octave**, which moves the whole
   melody up or down by up to two octaves (it follows in the MIDI export); and a
@@ -156,6 +182,7 @@ settles into.
 | **Bass** | Loops the attractor cycle, mapped to scale degrees, so stable regions produce repeating bass lines on their own. In chaotic regions there is no cycle, so it holds the root |
 | **Melody** | Each note comes from the melody orbit's value. Structure limits leaps and pulls notes toward chord tones above the bass; Chaos widens leaps a little |
 | **Percussion** | Fires when the rhythm orbit crosses thresholds: rising through 0.5 → kick, big jumps → snare, rising through 0.8 → hat. In Melodic mode hits wait for their slot on the beat; in Free-form they fall loosely |
+| **Noise** | A noise bed through a low-pass filter. The instrument's own orbit sets the filter's cutoff (around a centre that depends on the colour) and a swell in level. Its light blinks on the beat so a steady bed still shows it is alive |
 | **Texture** | A detuned drone whose filter opens and spreads as λ rises, pink-noise wind that fades in with chaos, and a cloud of high grains whose density follows chaos |
 | **Evolution** | The listener's walk (see below) — the music develops as it moves |
 
@@ -296,6 +323,22 @@ master volume → limiter → soft clipper → speakers
   can't break the app, and gardens saved before a feature existed still load.
 - **Share links live in the URL hash** and are removed from the address bar
   after loading, so the address doesn't go stale as you change things.
+- **Per-instrument Structure and timing are applied once, in the shared base
+  class.** The garden's Structure plus the instrument's offset (clamped to
+  0..1) is handed to the instrument's own rules, and a timing offset shifts the
+  step's time, so no type needed its own handling and the defaults (offset 0)
+  take exactly the old path. The reverb's level still follows the garden's
+  Structure, because it is shared.
+- **Light quality shortens the reverb, caps voices and drops the output
+  oversampling**, the three things that cost most per sound. It was kept to
+  those so the character stays recognisable. It is per device (local storage),
+  not per garden, because a shared link shouldn't make someone else's phone
+  sound different from yours.
+- **The load meter times an offline render, not the live audio.** Chrome has a
+  live measure, but it wasn't there in the test browser, and Firefox and Safari
+  never had it. Timing a real render of the actual garden works everywhere, and
+  needs no model of what each instrument costs. The price is that it overstates
+  the reverb and is a few seconds of extra work on demand, so it's a button.
 - **Instruments are objects with a shared interface.** Each type is a class
   that owns its synths and mixer strip and decides what to play on each
   sixteenth step; the garden keeps only what is shared (the clock, the rhythm
@@ -404,6 +447,23 @@ master volume → limiter → soft clipper → speakers
     (the shared reverb idling). The bass still tracks its chord when muted,
     and the texture's oscillators stop 80 ms after the fade-out so stopping
     them can't click. Unmuted gardens render exactly as before.
+18. **Finishing the instruments, and a noise instrument** — own orbits for
+    extra percussion, textures and noise; a Structure offset, a Timing offset
+    and an Octave for each instrument; solo and move up/down; a measured load
+    button; and Light quality. A new **Noise** instrument (brown, pink or white)
+    was added at the same time. Checked: the default garden still renders
+    exactly as before; two percussions play different patterns (65 of about
+    105 hits coincide); a +50% Structure offset on a melody at Structure 30%
+    plays exactly as many notes as the garden at 80%; late timing shifts a
+    note by about half a sixteenth; bass octaves shift by exactly 12
+    semitones. Found and fixed along the way: an "early" timing on the first
+    step produced a negative audio time, which the browser rejects. The three
+    noise colours were levelled to within 0.3 dB of each other (about −40 dB
+    alone), after the first version came out some 13 dB too quiet. Light
+    quality saved about 17–25% of the CPU in interleaved offline runs, less than
+    hoped because the shorter reverb is most of it. A planned live load meter
+    (Chrome's render-capacity API) turned out not to exist in the test browser,
+    so the load is measured by timing an offline render instead.
 
 ## Known limitations
 
@@ -423,13 +483,21 @@ master volume → limiter → soft clipper → speakers
   either way), so any effect would be on Android. The audio is still fairly
   heavy (about half a CPU core in the offline measurement); the reverb, the
   melody voices and 24 dB filters are what remains, so a phone that still
-  stutters needs a lighter reverb or fewer voices, probably as a "light"
-  quality setting.
+  stutters needs fewer instruments or Light quality, which saved roughly a
+  fifth of the CPU in the offline measurement.
 - **Extra instruments are not balanced automatically.** Adding several raises
-  the overall level a little (about 3 dB for four more) and there is no load
-  meter, only the count out of 8; how many a phone can carry hasn't been
-  measured. Extra percussion and textures follow the shared rhythm orbit, so
-  they are less independent than extra melodies and basses.
+  the overall level a little (about 3 dB for four more). How many a phone can
+  carry hasn't been measured on a phone: use **Measure audio load** there.
+- **The load reading is a guide, not a limit.** It is measured offline, where
+  the reverb costs more than in a live browser, and its thresholds were set from
+  earlier crackle reports rather than tested on many devices. Chrome's own live
+  load measure (`AudioContext.renderCapacity`) wasn't available in the Edge used
+  for testing, so it isn't used. While measuring, the app's audio library
+  briefly points at the offline context for about a second, which could in
+  principle nudge a live note; none was heard or recorded.
+- **Texture octave collapses at the top.** The grains are already high, so with
+  the octave raised the notes that would pass the highest pitch worth playing
+  (MIDI 108) are folded back down, and some share a pitch.
 - **Muting saves CPU, but removing saves more.** A silent instrument stops
   triggering notes and the texture's drone and wind stop, but its synth, strip
   and effect nodes stay in the graph, and the shared reverb and delay always
@@ -468,9 +536,11 @@ src/
     colorSchemes.ts    Colour schemes
     thumbnail.ts       Thumbnails for saved gardens
   audio/
-    garden.ts          The Chaotic Garden engine: clock, shared effects, master, runs the instruments
-    instruments/       One class per instrument type (bass, melody, percussion, texture), a shared
-                       base that owns the mixer strip, and the interface between them and the garden
+    garden.ts          The Chaotic Garden engine: clock, shared effects, master, quality, runs the instruments
+    instruments/       One class per instrument type (bass, melody, percussion, texture, noise), a
+                       shared base that owns the mixer strip, Structure offset and timing, and the
+                       interface between them and the garden
+    loadMeter.ts       Times an offline render of the current garden to report its CPU cost
     channel.ts         One mixer strip: effect, filter and sweep, pan, fader, sends
     mix.ts             Instrument list, mixer and melody-voice settings, defaults, validation
     scales.ts          Scales and note mapping
@@ -482,7 +552,7 @@ src/
   presets/
     snapshot.ts        The saved-garden format (version 2; version 1 is migrated), share-link encoding, validation
     storage.ts         Browser storage, export and import for saved gardens
-  ui/                  React panels: controls, layer rows, mixer, envelope graph, recorder, saved gardens
+  ui/                  React panels: controls, layer rows, load meter, mixer, envelope graph, recorder, saved gardens
   App.tsx              Wires the fractal, listener, engine and panels together
 ```
 

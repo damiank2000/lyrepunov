@@ -133,6 +133,25 @@ describe("instrument lists (version 2)", () => {
     expect(list.map((i) => i.name.length)).toEqual([4, 4, 24]);
   });
 
+  it("default the per-instrument settings, and clamp them", () => {
+    const [plain, extreme] = load([{ type: "bass" }, { type: "bass", structure: 9, timing: -9, octave: 7.4 }]);
+    expect([plain.structure, plain.timing, plain.octave]).toEqual([0, 0, 0]);
+    expect([extreme.structure, extreme.timing, extreme.octave]).toEqual([1, -1, 2]);
+  });
+
+  it("give noise instruments a colour and movement, and fix invalid ones", () => {
+    const [a, b] = load([{ type: "noise" }, { type: "noise", noise: { color: "Green", movement: 5 } }]);
+    expect(a.noise).toEqual({ color: "Brown", movement: 0.5 });
+    expect(b.noise).toEqual({ color: "Brown", movement: 1 });
+    expect(load([{ type: "noise", noise: { color: "White" } }])[0].noise?.color).toBe("White");
+    expect(load([{ type: "bass", noise: { color: "White" } }])[0].noise).toBeUndefined();
+  });
+
+  it("do not put noise in a version 1 garden or the default garden", () => {
+    expect(DEFAULT_SNAPSHOT.instruments.some((i) => i.type === "noise")).toBe(false);
+    expect(sanitizeSnapshot({ v: 1 })!.instruments.some((i) => i.type === "noise")).toBe(false);
+  });
+
   it("give only melodies a voice, whatever the data says", () => {
     const list = load([{ id: "b", type: "bass", voice: { octave: 2 } }, { id: "m", type: "melody" }]);
     expect(list[0].voice).toBeUndefined();

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ChaoticGarden, type GardenSettings } from "./audio/garden";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChaoticGarden, type GardenSettings, type Quality } from "./audio/garden";
 import { addableInstrument, MAX_INSTRUMENTS, type Layer } from "./audio/mix";
 import { NOTE_NAMES, SCALES, type ScaleName } from "./audio/scales";
 import { stepWalker, type Walker } from "./engine/listener";
@@ -7,6 +7,7 @@ import { DEFAULT_VIEW, parseSequence, type Point, type Sequence, type View } fro
 import { COLOR_SCHEMES } from "./render/colorSchemes";
 import { FractalCanvas, type FractalHandle } from "./render/FractalCanvas";
 import { LayerControls } from "./ui/LayerControls";
+import { LoadMeter } from "./ui/LoadMeter";
 import { NumberField, Section, Select, Slider } from "./ui/controls";
 import { MixerPanel } from "./ui/MixerPanel";
 import { RecorderPanel } from "./ui/RecorderPanel";
@@ -25,6 +26,16 @@ const PRESETS: { name: string; sequence: string; view: View }[] = [
 // A shared link (#g=...) opens that garden; read once, at load
 const INITIAL: Snapshot = snapshotFromHash(window.location.hash) ?? DEFAULT_SNAPSHOT;
 
+// Audio quality is about the device, not the piece, so it is remembered here and not saved in gardens
+const QUALITY_KEY = "lyrepunov.quality";
+function loadQuality(): Quality {
+  try {
+    return localStorage.getItem(QUALITY_KEY) === "light" ? "light" : "standard";
+  } catch {
+    return "standard";
+  }
+}
+
 const INITIAL_SETTINGS: GardenSettings = {
   chaos: INITIAL.chaos,
   structure: INITIAL.structure,
@@ -34,6 +45,7 @@ const INITIAL_SETTINGS: GardenSettings = {
   volume: -8,
   muted: {},
   instruments: INITIAL.instruments,
+  quality: loadQuality(),
 };
 
 const schemeIndexOf = (name: string) => Math.max(0, COLOR_SCHEMES.findIndex((s) => s.name === name));
@@ -83,7 +95,23 @@ export function App() {
 
   const updateSettings = (patch: Partial<GardenSettings>) => setSettings((s) => ({ ...s, ...patch }));
 
-  useEffect(() => garden.update(settings), [garden, settings]);
+  // Solo is a listening preference like mute: while anything is soloed, only soloed instruments play
+  const [solo, setSolo] = useState<Record<string, boolean>>({});
+  const gardenSettings = useMemo(() => {
+    const anySolo = settings.instruments.some((i) => solo[i.id]);
+    if (!anySolo) return settings;
+    const muted = { ...settings.muted };
+    for (const i of settings.instruments) if (!solo[i.id]) muted[i.id] = true;
+    return { ...settings, muted };
+  }, [settings, solo]);
+  useEffect(() => garden.update(gardenSettings), [garden, gardenSettings]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(QUALITY_KEY, settings.quality);
+    } catch {
+      // private browsing or storage disabled: the choice just won't be remembered
+    }
+  }, [settings.quality]);
 
   // Wandering updates the walker and the audio directly, not React state, so only moves the user
   // makes (and sequence changes) come through here. The readout follows at its own pace.
@@ -205,6 +233,16 @@ export function App() {
     setSettings((s) => (s.instruments.length >= MAX_INSTRUMENTS ? s : { ...s, instruments: [...s.instruments, addableInstrument(s.instruments, type)] }));
   const removeInstrument = (id: string) =>
     setSettings((s) => ({ ...s, instruments: s.instruments.filter((i) => i.id !== id) }));
+  const toggleSolo = (id: string) => setSolo((s) => ({ ...s, [id]: !s[id] }));
+  const moveInstrument = (id: string, by: -1 | 1) =>
+    setSettings((s) => {
+      const from = s.instruments.findIndex((i) => i.id === id);
+      const to = from + by;
+      if (from < 0 || to < 0 || to >= s.instruments.length) return s;
+      const instruments = [...s.instruments];
+      [instruments[from], instruments[to]] = [instruments[to], instruments[from]];
+      return { ...s, instruments };
+    });
   const toggleMute = (id: string) => setSettings((s) => ({ ...s, muted: { ...s.muted, [id]: !s.muted[id] } }));
 
   const sequenceValid = parseSequence(seqText) !== null;
@@ -248,11 +286,15 @@ export function App() {
           muted={settings.muted}
           instruments={settings.instruments}
           onToggle={toggleMute}
+          solo={solo}
+          onSolo={toggleSolo}
           onAdd={addInstrument}
           onVolume={(id, volume) =>
             updateSettings({ instruments: settings.instruments.map((i) => (i.id === id ? { ...i, mix: { ...i.mix, volume } } : i)) })
           }
         />
+
+        <LoadMeter settings={gardenSettings} getListener={() => ({ a: walker.current.a, b: walker.current.b })} sequence={sequence} />
 
         <RecorderPanel garden={garden} playing={playing} ensurePlaying={ensurePlaying} />
 
@@ -308,6 +350,15 @@ export function App() {
             format={(v) => `${v} dB`}
             onChange={(volume) => updateSettings({ volume })}
           />
+          <Select
+            label="Audio quality"
+            value={settings.quality}
+            options={[
+              { value: "standard" as Quality, label: "Standard" },
+              { value: "light" as Quality, label: "Light (for phones and busy computers)" },
+            ]}
+            onChange={(quality) => updateSettings({ quality })}
+          />
         </Section>
 
         <Section title="Mixer">
@@ -316,6 +367,7 @@ export function App() {
             structure={settings.structure}
             onChange={(instruments) => updateSettings({ instruments })}
             onRemove={removeInstrument}
+            onMove={moveInstrument}
           />
         </Section>
 

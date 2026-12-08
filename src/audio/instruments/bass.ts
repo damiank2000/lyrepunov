@@ -39,7 +39,8 @@ export class BassInstrument extends InstrumentBase {
     if (step % every !== 0) return;
     const degree = cycle.length ? Math.floor(cycle[this.count % cycle.length] * scale.length) : 0;
     this.count++;
-    harmony.chordRoot = degree;
+    harmony.chordRoot = degree; // melodies follow it even while the bass is silent
+    if (this.silent) return;
     const note = degreeToMidi(degree, scale, root, 1);
     const length = sixteenth * every * lerp(0.95, 0.6, s);
     const velocity = lerp(0.6, 0.9, s);

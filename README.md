@@ -54,7 +54,10 @@ key press, so nothing sounds until you do.
 
 Each instrument has a row with a button and a volume fader. The button flashes
 when it plays; click it to mute it. The fader runs from **Off** (all the way
-down, completely silent) to +6 dB; double-click it to reset to 0 dB.
+down, completely silent) to +6 dB; double-click it to reset to 0 dB. A muted
+instrument, or one with its fader at Off, stops playing altogether rather than
+playing silently, so it frees its CPU (it also stops evolving while silent;
+the bass keeps track of its chord so melodies still follow it).
 
 **Instruments.** A garden starts with one of each type (bass, melody,
 percussion, texture), but you can have up to **8** in all, of any mix of types:
@@ -392,6 +395,15 @@ master volume → limiter → soft clipper → speakers
     render identically to before. MIDI now has a track per instrument part
     (checked offline with eight instruments: eleven tracks, ten channels,
     names as set, the extra melodies playing different notes).
+17. **Muting frees CPU** — muting used to close only the last gain in the
+    strip, so a muted instrument still chose notes, played its synths and ran
+    its drone. Now a silent instrument (muted, or fader at Off) skips all of
+    that. Offline renders of the whole garden (noisy, as the machine was busy)
+    took roughly 27% less with the melody muted, 14% with the texture, 11% with
+    the percussion and 2% with the bass, and about 94% less with all four muted
+    (the shared reverb idling). The bass still tracks its chord when muted,
+    and the texture's oscillators stop 80 ms after the fade-out so stopping
+    them can't click. Unmuted gardens render exactly as before.
 
 ## Known limitations
 
@@ -418,6 +430,10 @@ master volume → limiter → soft clipper → speakers
   meter, only the count out of 8; how many a phone can carry hasn't been
   measured. Extra percussion and textures follow the shared rhythm orbit, so
   they are less independent than extra melodies and basses.
+- **Muting saves CPU, but removing saves more.** A silent instrument stops
+  triggering notes and the texture's drone and wind stop, but its synth, strip
+  and effect nodes stay in the graph, and the shared reverb and delay always
+  run.
 - **Zoom has a floor** of about 0.00001 in *a* and *b*, where the GPU's 32-bit
   floats run out of precision.
 - **WebGL2 is required** for the fractal.

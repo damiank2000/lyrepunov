@@ -45,6 +45,12 @@ export class PercussionInstrument extends InstrumentBase {
   }
 
   tick({ time, step, sixteenth, structure: s, x }: TickContext) {
+    if (this.silent) {
+      // Keep the orbit's place, drop what was waiting, so unmuting doesn't fire a stale burst
+      this.prevX = x;
+      this.pending = { kick: false, snare: false, hat: false };
+      return;
+    }
     if (this.prevX < 0.5 && x >= 0.5) this.pending.kick = true;
     if (Math.abs(x - this.prevX) > 0.6) this.pending.snare = true;
     if (this.prevX < 0.8 && x >= 0.8) this.pending.hat = true;

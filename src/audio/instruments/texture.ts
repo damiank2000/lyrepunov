@@ -30,7 +30,41 @@ export class TextureInstrument extends InstrumentBase {
     return lerp(-6, -16, structure);
   }
 
+  private playing = false;
+  private sounding = false;
+  private stopTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** The drone and wind run only while the garden plays and the texture can be heard. */
+  private syncSound() {
+    const want = this.playing && !this.silent;
+    if (want) {
+      clearTimeout(this.stopTimer);
+      this.stopTimer = undefined;
+      if (!this.sounding) {
+        this.drone.start();
+        this.droneFifth.start();
+        this.wind.start();
+        this.sounding = true;
+      }
+    } else if (this.sounding && this.stopTimer === undefined) {
+      // After the strip's 50 ms fade-out, so stopping the oscillators can't click
+      this.stopTimer = setTimeout(() => {
+        this.stopTimer = undefined;
+        this.stopSound();
+      }, 80);
+    }
+  }
+
+  private stopSound() {
+    if (!this.sounding) return;
+    this.drone.stop();
+    this.droneFifth.stop();
+    this.wind.stop();
+    this.sounding = false;
+  }
+
   protected applyVoice(a: ApplyContext) {
+    this.syncSound();
     if (!a.rootChanged) return;
     const droneRoot = midiToFreq(36 + a.root);
     this.drone.frequency.rampTo(droneRoot, 1);
@@ -38,23 +72,26 @@ export class TextureInstrument extends InstrumentBase {
   }
 
   start() {
-    this.drone.start();
-    this.droneFifth.start();
-    this.wind.start();
+    this.playing = true;
+    this.syncSound();
   }
 
   protected disposeVoice() {
+    clearTimeout(this.stopTimer);
+    this.stopSound();
     for (const node of [this.drone, this.droneFifth, this.droneFilter, this.droneGain, this.wind, this.windFilter, this.windGain, this.grains]) node.dispose();
   }
 
   stop() {
-    this.drone.stop();
-    this.droneFifth.stop();
-    this.wind.stop();
+    this.playing = false;
+    clearTimeout(this.stopTimer);
+    this.stopTimer = undefined;
+    this.stopSound();
     this.grains.releaseAll();
   }
 
   tick({ time, step, sixteenth, structure: s, chaos, root, scale, lambda, chaosAmount, x }: TickContext) {
+    if (this.silent) return;
     const brightness = clamp01((lambda + 0.6) / 1.2);
     this.droneFilter.frequency.rampTo(lerp(180, 2200, brightness) * (0.8 + x * 0.4), sixteenth * 2, time);
     this.drone.spread = lerp(10, 60, chaosAmount);

@@ -1,6 +1,6 @@
 import { Channel } from "../channel";
 import type { Point, Sequence } from "../../engine/lyapunov";
-import type { ChannelMix, InstrumentConfig, Layer } from "../mix";
+import { VOLUME_OFF, type ChannelMix, type InstrumentConfig, type Layer } from "../mix";
 import type { ApplyContext, Bus, Host, Instrument, TickContext } from "./types";
 
 /** What every instrument shares: a mixer strip, and applying its mix only when something changed. */
@@ -17,6 +17,14 @@ export abstract class InstrumentBase implements Instrument {
     protected readonly host: Host,
   ) {
     this.channel = new Channel(bus.master, bus.reverb, bus.delay);
+  }
+
+  /**
+   * Muted, or with its fader all the way down. Nothing can be heard then, so an instrument skips
+   * making sound (it need not skip its bookkeeping) and costs almost nothing.
+   */
+  protected get silent() {
+    return this.muted || this.config.mix.volume <= VOLUME_OFF;
   }
 
   get id() {

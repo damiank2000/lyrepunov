@@ -86,7 +86,7 @@ export class MelodyInstrument extends InstrumentBase {
 
   tick({ time, step, sixteenth, structure: s, chaos, root, scale, harmony }: TickContext) {
     const every = s > 0.5 ? 2 : 4;
-    if (step % every !== 0) return;
+    if (step % every !== 0 || this.silent) return;
     const mx = this.orbit.step();
     const restChance = lerp(0.55, 0.15, s);
     if (Math.random() <= restChance) return;

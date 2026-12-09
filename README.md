@@ -50,7 +50,8 @@ key press, so nothing sounds until you do.
 | **Musical structure** (Free-form → Melodic) | Free-form is ambient: washy, sparse, loose timing, soft tones. Melodic is rhythmic: drier, stepwise melodies on chord tones, drums locked to the beat |
 | **Scale** and **Key** | Every pitched note is drawn from this scale |
 | **Volume** | Master level |
-| **Audio quality** | **Standard**, or **Light** for phones and busy computers: a 2 s reverb instead of 4.5 s, fewer simultaneous voices, and a cheaper output stage. The choice is remembered on this device, not saved in gardens |
+| **Reverb** (own section) | The shared reverb. **Level** (−12 to +12 dB; the middle is the old sound), **Size** (tail length, 1–12 s) and **Damping** (darkens the tail). Saved in gardens. Each instrument's own *Reverb send* still sets how much of it goes in |
+| **Audio quality** | **Standard**, or **Light** for phones and busy computers: a reverb tail 0.45× as long (2 s instead of 4.5 s at the default size), fewer simultaneous voices, and a cheaper output stage. The choice is remembered on this device, not saved in gardens |
 | **Evolution** | Whether the listener wanders while playing, and how fast |
 
 Each instrument has a two-line row. The first line has its name, which flashes
@@ -231,7 +232,7 @@ each layer's instruments
   → strip: character effect → filter (+ tempo-synced sweep) → pan → fader → mute ─┬→ master
                                                                                    ├→ reverb send ┐
                                                                                    └→ delay send ─┤
-shared reverb / delay (delay also feeds the reverb) ───────────────────────────────────→ master ┘
+shared reverb (→ damping filter → level) / delay (delay also feeds the reverb) ────────→ master ┘
 master volume → limiter → soft clipper → speakers
                                        ├→ PCM capture worklet → WAV
                                        └→ MediaRecorder → compressed audio
@@ -557,6 +558,18 @@ master volume → limiter → soft clipper → speakers
     much CPU as another melody (+0.22 of a core in the offline measure on top of
     the default four, +0.14 in Light), which is why it isn't in the starting
     garden.
+23. **Adjustable reverb** — the reverb was subtle even at full send, because the
+    shared return was fixed (and quietened as Structure rose). A Reverb section
+    now has **Level** (0.25× to 4×, i.e. −12 to +12 dB, on top of the Structure
+    scaling), **Size** (1–12 s) and **Damping** (a low-pass on the return, 18 kHz
+    down to 500 Hz). The defaults reproduce the old sound (the default size is
+    4.4 s rather than 4.5 s). They are part of a garden; older gardens and share
+    links load with the defaults. Changing Size regenerates the convolution
+    impulse response, so the audio engine waits 0.3 s after a slider stops; at
+    the longest tails that regeneration briefly stalls the page (one late step in
+    a headless test), and a long tail costs more CPU. Light multiplies the
+    chosen length by 0.45. Level and Damping are smooth, cheap changes. Not yet
+    auditioned by ear.
 
 ## Known limitations
 

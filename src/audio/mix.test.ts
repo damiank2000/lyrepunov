@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_REVERB,
+  reverbDecaySeconds,
+  reverbGain,
+  sanitizeReverb,
   ATTACK_LIMITS,
   cutoffToFrequency,
   DECAY_LIMITS,
@@ -206,5 +210,24 @@ describe("load meter", () => {
     expect(loadLevel(1.2)).toBe("busy");
     expect(loadLevel(1.25)).toBe("too heavy");
     expect(loadLevel(2.5)).toBe("too heavy");
+  });
+});
+
+describe("reverb settings", () => {
+  it("default to the sound the garden always had", () => {
+    expect(reverbGain(DEFAULT_REVERB.level)).toBeCloseTo(1);
+    expect(reverbDecaySeconds(DEFAULT_REVERB.size)).toBeGreaterThan(4);
+    expect(reverbDecaySeconds(DEFAULT_REVERB.size)).toBeLessThan(5);
+  });
+
+  it("span a useful range", () => {
+    expect(reverbGain(1)).toBeCloseTo(4);
+    expect(reverbDecaySeconds(0)).toBeCloseTo(1);
+    expect(reverbDecaySeconds(1)).toBeCloseTo(12);
+  });
+
+  it("are sanitized", () => {
+    expect(sanitizeReverb(undefined)).toEqual(DEFAULT_REVERB);
+    expect(sanitizeReverb({ size: 9, level: -1, damping: "x" })).toEqual({ size: 1, level: 0, damping: 0 });
   });
 });

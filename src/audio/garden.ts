@@ -1,7 +1,7 @@
 import * as Tone from "tone";
 import { attractorCycle, lyapunov, Orbit, type Point, type Sequence } from "../engine/lyapunov";
 import { createInstrument, type Bus, type Host, type Instrument, type Part, type TickContext } from "./instruments";
-import { LAYERS, type InstrumentConfig, type Layer } from "./mix";
+import { LAYERS, reverbDampingHz, reverbDecaySeconds, reverbGain, type InstrumentConfig, type Layer, type ReverbSettings } from "./mix";
 import { SCALES, type ScaleName } from "./scales";
 
 export { LAYERS, type Layer, type Part };
@@ -28,6 +28,7 @@ export interface GardenSettings {
   root: number; // pitch class, 0 = C
   volume: number; // dB
   instruments: InstrumentConfig[];
+  reverb: ReverbSettings;
   /** Light trades some richness for less CPU: a shorter reverb, fewer voices, a cheaper output stage. */
   quality: Quality;
   /** By instrument id. */
@@ -86,8 +87,10 @@ const APPLY_INTERVAL_MS = 40;
 const LOOK_AHEAD_S = 0.2;
 // Reverb tail length. A convolution reverb costs roughly in proportion to its length, and it is
 // the largest steady load on the audio thread, so this is shorter than the 7 s it started at.
-const REVERB_DECAY_S = 4.5;
-const LIGHT_REVERB_DECAY_S = 2;
+// Light uses a tail this fraction as long as Standard would.
+const LIGHT_REVERB_FRACTION = 0.45;
+// Changing the tail length regenerates the impulse response, so a slider drag waits this long.
+const REVERB_REGEN_DELAY_MS = 300;
 // A removed instrument's strip fades in 50 ms; its nodes are freed a little after
 const RETIRE_DELAY_MS = 600;
 
@@ -111,7 +114,7 @@ export class ChaoticGarden {
   private built = false;
   private playing = false;
   /** What the audio graph currently reflects, so an update only touches what changed. */
-  private applied: { tempo?: number; volume?: number; structure?: number; root?: number; light?: boolean } = {};
+  private applied: { tempo?: number; volume?: number; structure?: number; root?: number; light?: boolean; reverbSize?: number; reverbLevel?: number; reverbDamping?: number } = {};
   private lastApply = 0;
   private applyTimer: ReturnType<typeof setTimeout> | undefined;
   private stallTimer: ReturnType<typeof setInterval> | undefined;
@@ -120,6 +123,8 @@ export class ChaoticGarden {
   private master!: Tone.Volume;
   private clipper!: Tone.WaveShaper;
   private reverbReturn!: Tone.Gain;
+  private reverbDamping!: Tone.Filter;
+  private reverbTimer: ReturnType<typeof setTimeout> | undefined;
   private reverb!: Tone.Reverb;
   private instruments: Instrument[] = [];
   private bus!: Bus;
@@ -239,7 +244,8 @@ export class ChaoticGarden {
 
     // Shared effects, fed by each instrument's sends. The delay's echoes also get some reverb.
     this.reverbReturn = new Tone.Gain(1).connect(this.master);
-    const reverb = (this.reverb = new Tone.Reverb({ decay: light ? LIGHT_REVERB_DECAY_S : REVERB_DECAY_S, wet: 1 }).connect(this.reverbReturn));
+    this.reverbDamping = new Tone.Filter({ type: "lowpass", frequency: reverbDampingHz(this.settings.reverb.damping), rolloff: -12 }).connect(this.reverbReturn);
+    const reverb = (this.reverb = new Tone.Reverb({ decay: this.reverbDecay(light), wet: 1 }).connect(this.reverbDamping));
     const delay = new Tone.FeedbackDelay({ delayTime: "8n.", feedback: 0.35, wet: 1 }).connect(this.master);
     delay.connect(new Tone.Gain(0.3).connect(reverb));
 
@@ -255,6 +261,11 @@ export class ChaoticGarden {
 
     new Tone.Loop((time) => this.tick(time), "16n").start(0);
     this.built = true;
+  }
+
+  private reverbDecay(light: boolean) {
+    const seconds = reverbDecaySeconds(this.settings.reverb.size);
+    return light ? seconds * LIGHT_REVERB_FRACTION : seconds;
   }
 
   private create(config: InstrumentConfig) {
@@ -317,18 +328,24 @@ export class ChaoticGarden {
 
     if (tempoChanged) Tone.getTransport().bpm.rampTo(tempo, 0.3);
     if (volume !== was.volume) this.master.volume.rampTo(volume, 0.1);
-    if (light !== this.applied.light) {
-      this.reverb.decay = light ? LIGHT_REVERB_DECAY_S : REVERB_DECAY_S; // regenerates its impulse response
-      this.clipper.oversample = light ? "none" : "2x";
+    if (light !== this.applied.light) this.clipper.oversample = light ? "none" : "2x";
+    const { size, level, damping } = this.settings.reverb;
+    if (light !== this.applied.light || size !== was.reverbSize) {
+      // Regenerates the impulse response, so wait until a slider drag settles
+      clearTimeout(this.reverbTimer);
+      const set = () => (this.reverb.decay = this.reverbDecay(this.settings.quality === "light"));
+      if (was.reverbSize === undefined || this.options.offline) set();
+      else this.reverbTimer = setTimeout(set, REVERB_REGEN_DELAY_MS);
     }
-    if (structureChanged) this.reverbReturn.gain.rampTo(lerp(1.5, 0.55, structure), 0.5);
+    if (damping !== was.reverbDamping) this.reverbDamping.frequency.rampTo(reverbDampingHz(damping), 0.1);
+    if (structureChanged || level !== was.reverbLevel) this.reverbReturn.gain.rampTo(lerp(1.5, 0.55, structure) * reverbGain(level), 0.3);
 
     const context = { structure, tempo, root, structureChanged, tempoChanged, rootChanged: root !== was.root, light };
     for (const i of this.instruments) {
       if (this.joining.delete(i)) i.apply({ ...context, structureChanged: true, tempoChanged: true, rootChanged: true, jump: true });
       else i.apply(context);
     }
-    this.applied = { tempo, volume, structure, root, light };
+    this.applied = { tempo, volume, structure, root, light, reverbSize: size, reverbLevel: level, reverbDamping: damping };
   }
 
   private tick(time: number) {

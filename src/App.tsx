@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChaoticGarden, type AudioBuffer, type GardenSettings, type Quality } from "./audio/garden";
-import { addableInstrument, MAX_INSTRUMENTS, type Layer } from "./audio/mix";
+import { addableInstrument, MAX_INSTRUMENTS, reverbDecaySeconds, reverbGain, type Layer } from "./audio/mix";
 import { NOTE_NAMES, SCALES, type ScaleName } from "./audio/scales";
 import { stepWalker, type Walker } from "./engine/listener";
 import { DEFAULT_VIEW, parseSequence, type Point, type Sequence, type View } from "./engine/lyapunov";
@@ -67,6 +67,7 @@ const INITIAL_SETTINGS: GardenSettings = {
   volume: -8,
   muted: {},
   instruments: INITIAL.instruments,
+  reverb: INITIAL.reverb,
   quality: loadQuality(),
 };
 
@@ -76,6 +77,10 @@ const EVOLVE_INTERVAL_MS = 80;
 // The readout under the fractal changes slowly; repainting it at the walking rate is wasted work
 const READOUT_INTERVAL_MS = 1000;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
+const reverbLevelLabel = (v: number) => {
+  const db = Math.round(20 * Math.log10(reverbGain(v)));
+  return `${db > 0 ? "+" : ""}${db} dB`;
+};
 
 function inView(p: Point, v: View): Point {
   return { a: Math.min(v.aMax, Math.max(v.aMin, p.a)), b: Math.min(v.bMax, Math.max(v.bMin, p.b)) };
@@ -233,6 +238,7 @@ export function App() {
     evolve,
     evolveSpeed,
     instruments: settings.instruments,
+    reverb: settings.reverb,
   });
 
   const getThumbnail = (s: Snapshot) =>
@@ -247,7 +253,7 @@ export function App() {
     setIterations(s.iterations);
     setSchemeIndex(schemeIndexOf(s.scheme));
     moveListener(s.listener);
-    setSettings((cur) => ({ ...cur, chaos: s.chaos, structure: s.structure, tempo: s.tempo, scale: s.scale, root: s.root, instruments: s.instruments }));
+    setSettings((cur) => ({ ...cur, chaos: s.chaos, structure: s.structure, tempo: s.tempo, scale: s.scale, root: s.root, instruments: s.instruments, reverb: s.reverb }));
     setEvolve(s.evolve);
     setEvolveSpeed(s.evolveSpeed);
   };
@@ -423,6 +429,13 @@ export function App() {
             onRemove={removeInstrument}
             onMove={moveInstrument}
           />
+        </Section>
+
+        <Section title="Reverb">
+          <Slider label="Level" value={settings.reverb.level} min={0} max={1} step={0.01} format={reverbLevelLabel} onChange={(level) => updateSettings({ reverb: { ...settings.reverb, level } })} />
+          <Slider label="Size" value={settings.reverb.size} min={0} max={1} step={0.01} format={(v) => `${reverbDecaySeconds(v).toFixed(1)} s`} onChange={(size) => updateSettings({ reverb: { ...settings.reverb, size } })} />
+          <Slider label="Damping" value={settings.reverb.damping} min={0} max={1} step={0.01} format={pct} onChange={(damping) => updateSettings({ reverb: { ...settings.reverb, damping } })} />
+          <p className="hint">Shared by every instrument; each instrument's own Reverb send decides how much goes in. Longer tails cost more CPU.</p>
         </Section>
 
         <Section title="Saved gardens">

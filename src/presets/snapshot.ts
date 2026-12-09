@@ -1,4 +1,4 @@
-import { DEFAULT_INSTRUMENTS, instrumentsFromLegacy, sanitizeInstruments, type InstrumentConfig } from "../audio/mix";
+import { DEFAULT_INSTRUMENTS, DEFAULT_REVERB, instrumentsFromLegacy, sanitizeInstruments, sanitizeReverb, type InstrumentConfig, type ReverbSettings } from "../audio/mix";
 import { SCALES, type ScaleName } from "../audio/scales";
 import { DEFAULT_VIEW, parseSequence, type Point, type View } from "../engine/lyapunov";
 
@@ -25,6 +25,7 @@ export interface Snapshot {
   evolve: boolean;
   evolveSpeed: number;
   instruments: InstrumentConfig[];
+  reverb: ReverbSettings;
 }
 
 export const DEFAULT_SNAPSHOT: Snapshot = {
@@ -42,6 +43,7 @@ export const DEFAULT_SNAPSHOT: Snapshot = {
   evolve: true,
   evolveSpeed: 0.4,
   instruments: DEFAULT_INSTRUMENTS,
+  reverb: DEFAULT_REVERB,
 };
 
 type Obj = Record<string, unknown>;
@@ -99,6 +101,7 @@ export function sanitizeSnapshot(data: unknown): Snapshot | null {
     evolveSpeed: num(o, "evolveSpeed", 0, 1, d.evolveSpeed),
     // Version 1 (or older still, with no mixer at all) has a mix and a melody voice instead
     instruments: o.v === 2 ? sanitizeInstruments(o.instruments) : instrumentsFromLegacy(o.mix, o.melodyVoice),
+    reverb: sanitizeReverb(o.reverb),
   };
 }
 

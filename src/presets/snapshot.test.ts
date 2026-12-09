@@ -235,3 +235,11 @@ describe("export and import", () => {
     expect(skipped).toBe(2);
   });
 });
+
+describe("reverb in gardens", () => {
+  it("defaults for gardens saved before it was adjustable, and round-trips", () => {
+    expect(sanitizeSnapshot({ v: 2 })!.reverb).toEqual(DEFAULT_SNAPSHOT.reverb);
+    const s = { ...DEFAULT_SNAPSHOT, reverb: { size: 0.9, level: 1, damping: 0.4 } };
+    expect(decodeSnapshot(encodeSnapshot(s))!.reverb).toEqual(s.reverb);
+  });
+});

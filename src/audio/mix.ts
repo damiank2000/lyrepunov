@@ -326,3 +326,25 @@ export function sanitizeInstruments(data: unknown): InstrumentConfig[] {
   }
   return out.length ? out : DEFAULT_INSTRUMENTS;
 }
+
+/**
+ * The shared reverb, for the whole garden (each instrument's reverb send is separate).
+ * All 0..1; the defaults reproduce the sound before these were adjustable.
+ */
+export interface ReverbSettings {
+  size: number; // tail length, 1 s .. 12 s
+  level: number; // return level, 0.25x .. 4x (0.5 = unchanged)
+  damping: number; // 0 = bright tail .. 1 = dark, muffled tail
+}
+
+export const DEFAULT_REVERB: ReverbSettings = { size: 0.6, level: 0.5, damping: 0 };
+
+export const reverbDecaySeconds = (size: number) => Math.pow(12, size);
+export const reverbGain = (level: number) => Math.pow(4, 2 * level - 1);
+export const reverbDampingHz = (damping: number) => 18000 * Math.pow(500 / 18000, damping);
+
+export function sanitizeReverb(data: unknown): ReverbSettings {
+  const o = obj(data);
+  const d = DEFAULT_REVERB;
+  return { size: num(o.size, 0, 1, d.size), level: num(o.level, 0, 1, d.level), damping: num(o.damping, 0, 1, d.damping) };
+}

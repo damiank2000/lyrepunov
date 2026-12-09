@@ -4,7 +4,7 @@ import type { Channel } from "../channel";
 import type { InstrumentConfig, Layer } from "../mix";
 
 /** MIDI parts; texture splits into the drone and the grain cloud. */
-export type Part = "bass" | "melody" | "drums" | "drone" | "grains";
+export type Part = "bass" | "melody" | "drums" | "drone" | "grains" | "pad";
 
 /** What an instrument needs from the garden it plays in. */
 export interface Host {

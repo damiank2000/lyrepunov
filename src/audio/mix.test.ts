@@ -17,7 +17,7 @@ import {
 } from "./mix";
 
 // Gardens saved before instruments were a list had these four layers only
-const { noise: _noise, ...LEGACY_DEFAULT_MIX } = DEFAULT_MIX;
+const { noise: _noise, pad: _pad, ...LEGACY_DEFAULT_MIX } = DEFAULT_MIX;
 
 describe("sanitizeMix", () => {
   it("returns the default mix for missing or junk data", () => {

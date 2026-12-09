@@ -887,6 +887,9 @@ input:focus-visible {
 .layer-noise {
   --c: var(--noise, #9aa4b2);
 }
+.layer-pad {
+  --c: var(--pad, #c9a0e8);
+}
 
 .solo,
 .mute,

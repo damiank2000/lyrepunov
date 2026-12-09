@@ -152,6 +152,20 @@ describe("instrument lists (version 2)", () => {
     expect(sanitizeSnapshot({ v: 1 })!.instruments.some((i) => i.type === "noise")).toBe(false);
   });
 
+  it("give pad instruments a chord setting, and fix invalid ones", () => {
+    const [a, b, c] = load([{ type: "pad" }, { type: "pad", pad: { chord: "Cluster" } }, { type: "pad", pad: { chord: "Ninth" } }]);
+    expect(a.pad).toEqual({ chord: "Auto" });
+    expect(b.pad).toEqual({ chord: "Auto" });
+    expect(c.pad?.chord).toBe("Ninth");
+    expect(load([{ type: "bass", pad: { chord: "Ninth" } }])[0].pad).toBeUndefined();
+    expect(load([{ type: "pad" }])[0].name).toBe("Pad");
+  });
+
+  it("do not put a pad in a version 1 garden or the default garden", () => {
+    expect(DEFAULT_SNAPSHOT.instruments.some((i) => i.type === "pad")).toBe(false);
+    expect(sanitizeSnapshot({ v: 1 })!.instruments.some((i) => i.type === "pad")).toBe(false);
+  });
+
   it("give only melodies a voice, whatever the data says", () => {
     const list = load([{ id: "b", type: "bass", voice: { octave: 2 } }, { id: "m", type: "melody" }]);
     expect(list[0].voice).toBeUndefined();

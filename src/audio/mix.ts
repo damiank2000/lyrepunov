@@ -1,13 +1,13 @@
 /** Per-layer mixer and melody voice settings. Pure data, shared by the audio engine, UI and saved gardens. */
 
 /** The kinds of instrument. (Named Layer from when these were four fixed layers.) */
-export type Layer = "bass" | "melody" | "percussion" | "texture" | "noise";
-export const LAYERS: Layer[] = ["bass", "melody", "percussion", "texture", "noise"];
+export type Layer = "bass" | "melody" | "percussion" | "texture" | "noise" | "pad";
+export const LAYERS: Layer[] = ["bass", "melody", "percussion", "texture", "noise", "pad"];
 /** The four that every garden had before instruments were a list; version 1 gardens hold exactly these. */
-export type LegacyLayer = Exclude<Layer, "noise">;
+export type LegacyLayer = Exclude<Layer, "noise" | "pad">;
 export const LEGACY_LAYERS: LegacyLayer[] = ["bass", "melody", "percussion", "texture"];
 /** What each type is called by default. */
-export const LAYER_LABELS: Record<Layer, string> = { bass: "Bass", melody: "Melody", percussion: "Percussion", texture: "Texture", noise: "Noise" };
+export const LAYER_LABELS: Record<Layer, string> = { bass: "Bass", melody: "Melody", percussion: "Percussion", texture: "Texture", noise: "Noise", pad: "Pad" };
 
 export const CHARACTERS = ["None", "Chorus", "Phaser", "Distortion", "Bitcrusher", "Auto-filter"] as const;
 export type Character = (typeof CHARACTERS)[number];
@@ -82,6 +82,7 @@ export const DEFAULT_MIX: Record<Layer, ChannelMix> = {
   percussion: { ...flat, reverb: 0.12 },
   texture: { ...flat, reverb: 0.8, delay: 0.15 },
   noise: { ...flat, reverb: 0.3 },
+  pad: { ...flat, reverb: 0.55, delay: 0.1 },
 };
 
 export const NOISE_COLORS = ["Brown", "Pink", "White"] as const;
@@ -94,6 +95,16 @@ export interface NoiseVoice {
   movement: number;
 }
 export const DEFAULT_NOISE_VOICE: NoiseVoice = { color: "Brown", movement: 0.5 };
+
+export const PAD_CHORDS = ["Auto", "Open", "Triad", "Seventh", "Ninth"] as const;
+export type PadChord = (typeof PAD_CHORDS)[number];
+
+/** The pad's sound. */
+export interface PadVoice {
+  /** Which tones the chord has. Auto adds colour (sevenths, ninths) as the garden gets more chaotic. */
+  chord: PadChord;
+}
+export const DEFAULT_PAD_VOICE: PadVoice = { chord: "Auto" };
 
 export const OCTAVE_RANGE = [-2, 2] as const;
 
@@ -187,6 +198,10 @@ export function sanitizeNoiseVoice(data: unknown): NoiseVoice {
   return { color: oneOf(NOISE_COLORS, o.color, DEFAULT_NOISE_VOICE.color), movement: num(o.movement, 0, 1, DEFAULT_NOISE_VOICE.movement) };
 }
 
+export function sanitizePadVoice(data: unknown): PadVoice {
+  return { chord: oneOf(PAD_CHORDS, obj(data).chord, DEFAULT_PAD_VOICE.chord) };
+}
+
 export function sanitizeMelodyVoice(data: unknown): MelodyVoice {
   const o = obj(data);
   const d = DEFAULT_MELODY_VOICE;
@@ -226,6 +241,8 @@ export interface InstrumentConfig {
   voice?: MelodyVoice;
   /** Noise instruments only. */
   noise?: NoiseVoice;
+  /** Pad instruments only. */
+  pad?: PadVoice;
 }
 
 export const MAX_NAME_LENGTH = 24;
@@ -242,6 +259,7 @@ export function newInstrument(type: Layer, id: string, name = LAYER_LABELS[type]
     octave: 0,
     ...(type === "melody" ? { voice: DEFAULT_MELODY_VOICE } : {}),
     ...(type === "noise" ? { noise: DEFAULT_NOISE_VOICE } : {}),
+    ...(type === "pad" ? { pad: DEFAULT_PAD_VOICE } : {}),
   };
 }
 
@@ -303,6 +321,7 @@ export function sanitizeInstruments(data: unknown): InstrumentConfig[] {
       octave: Math.round(num(o.octave, OCTAVE_RANGE[0], OCTAVE_RANGE[1], 0)),
       ...(type === "melody" ? { voice: sanitizeMelodyVoice(o.voice) } : {}),
       ...(type === "noise" ? { noise: sanitizeNoiseVoice(o.noise) } : {}),
+      ...(type === "pad" ? { pad: sanitizePadVoice(o.pad) } : {}),
     });
   }
   return out.length ? out : DEFAULT_INSTRUMENTS;

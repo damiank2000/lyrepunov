@@ -358,6 +358,16 @@ export class ChaoticGarden {
       cycle: this.cycle,
       harmony: this.harmony,
     };
+    // The bass chooses the chord the melodies and pads follow. With no bass in the garden, the garden
+    // does it, from the same cycle and at the same rate, so those instruments still have a harmony.
+    if (!this.instruments.some((i) => i.type === "bass")) {
+      const every = structure > 0.66 ? 4 : structure > 0.33 ? 8 : 16;
+      if (context.step % every === 0) {
+        const degree = this.cycle.length ? Math.floor(this.cycle[this.chordCount++ % this.cycle.length] * context.scale.length) : 0;
+        this.harmony.chordRoot = degree;
+      }
+    }
     for (const i of this.instruments) i.tick(context);
   }
+  private chordCount = 0;
 }

@@ -2,6 +2,7 @@ import type { InstrumentConfig } from "../mix";
 import { BassInstrument } from "./bass";
 import { MelodyInstrument } from "./melody";
 import { NoiseInstrument } from "./noise";
+import { PadInstrument } from "./pad";
 import { PercussionInstrument } from "./percussion";
 import { TextureInstrument } from "./texture";
 import type { Bus, Host, Instrument } from "./types";
@@ -21,5 +22,7 @@ export function createInstrument(config: InstrumentConfig, bus: Bus, host: Host)
       return new TextureInstrument(config, bus, host);
     case "noise":
       return new NoiseInstrument(config, bus, host);
+    case "pad":
+      return new PadInstrument(config, bus, host);
   }
 }

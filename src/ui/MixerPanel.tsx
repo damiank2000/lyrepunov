@@ -4,7 +4,11 @@ import {
   DEFAULT_MELODY_VOICE,
   DEFAULT_MIX,
   DEFAULT_NOISE_VOICE,
+  DEFAULT_PAD_VOICE,
   NOISE_COLORS,
+  PAD_CHORDS,
+  type PadChord,
+  type PadVoice,
   type NoiseColor,
   type NoiseVoice,
   ENVELOPE_SCALE_RANGE,
@@ -99,10 +103,14 @@ function Strip({ inst, structure, onRemove, canMoveUp, canMoveDown, onMove, onCh
   const set = (patch: Partial<ChannelMix>) => onChange({ ...inst, mix: { ...c, ...patch } });
   const setVoice = (patch: Partial<MelodyVoice>) => onChange({ ...inst, voice: { ...melodyVoice, ...patch } });
   const isNoise = layer === "noise";
+  const isPad = layer === "pad";
+  const pad = inst.pad ?? DEFAULT_PAD_VOICE;
+  const setPad = (patch: Partial<PadVoice>) => onChange({ ...inst, pad: { ...pad, ...patch } });
   const changed =
     !sameAs(withoutVolume(c), withoutVolume(DEFAULT_MIX[layer])) ||
     (isMelody && !sameAs(melodyVoice, DEFAULT_MELODY_VOICE)) ||
     (isNoise && !sameAs(noise, DEFAULT_NOISE_VOICE)) ||
+    (isPad && !sameAs(pad, DEFAULT_PAD_VOICE)) ||
     inst.structure !== 0 ||
     inst.timing !== 0 ||
     inst.octave !== 0;
@@ -115,6 +123,7 @@ function Strip({ inst, structure, onRemove, canMoveUp, canMoveDown, onMove, onCh
       octave: 0,
       ...(isMelody ? { voice: DEFAULT_MELODY_VOICE } : {}),
       ...(isNoise ? { noise: DEFAULT_NOISE_VOICE } : {}),
+      ...(isPad ? { pad: DEFAULT_PAD_VOICE } : {}),
     });
   return (
         <details id={stripId(inst.id)} className={`strip layer-${layer}`}>
@@ -123,6 +132,7 @@ function Strip({ inst, structure, onRemove, canMoveUp, canMoveDown, onMove, onCh
             <span className="strip-name">{inst.name}</span>
             <span className="strip-summary">
               {isNoise && <span className="strip-fx">{noise.color}</span>}
+              {isPad && pad.chord !== "Auto" && <span className="strip-fx">{pad.chord}</span>}
               {!isMelody && inst.octave !== 0 && <span className="strip-fx">{`Octave ${inst.octave > 0 ? "+" : "−"}${Math.abs(inst.octave)}`}</span>}
               {inst.structure !== 0 && <span className="strip-fx">Own structure</span>}
               {inst.timing !== 0 && <span className="strip-fx">Timing</span>}
@@ -171,7 +181,7 @@ function Strip({ inst, structure, onRemove, canMoveUp, canMoveDown, onMove, onCh
             hint="Shifts every note by up to half a sixteenth"
             onChange={(timing) => onChange({ ...inst, timing })}
           />
-          {(layer === "bass" || layer === "texture") && (
+          {(layer === "bass" || layer === "texture" || layer === "pad") && (
             <Slider
               label="Octave"
               value={inst.octave}
@@ -196,6 +206,22 @@ function Strip({ inst, structure, onRemove, canMoveUp, canMoveDown, onMove, onCh
             Remove {inst.name || LAYER_LABELS[inst.type]}
           </button>
         </fieldset>
+
+        {isPad && (
+          <fieldset className="strip-group">
+            <legend>Pad</legend>
+            <Select
+              label="Chord"
+              value={pad.chord}
+              options={PAD_CHORDS.map((c) => ({
+                value: c as PadChord,
+                label: { Auto: "Auto (richer as chaos rises)", Open: "Open (root and fifth, wide)", Triad: "Triad", Seventh: "Seventh", Ninth: "Ninth" }[c],
+              }))}
+              onChange={(chord) => setPad({ chord })}
+            />
+            <p className="hint">Follows the bass's chord (or the garden's, with no bass). A chord holds for at least a bar.</p>
+          </fieldset>
+        )}
 
         {isNoise && (
           <fieldset className="strip-group">

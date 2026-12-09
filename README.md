@@ -76,6 +76,14 @@ Any extra instrument has its own running orbit (or, for a bass, starts partway
 round the cycle), so it doesn't just double the original. The original
 percussion and texture follow the garden's shared rhythm orbit.
 
+There is a **Pad** type too, which isn't in the starting garden either: slow,
+soft chords that follow the bass's harmony (see How it works). Its strip has a
+**Chord** setting: **Auto** (a triad that gains a seventh and then a ninth as
+chaos rises), **Open** (root, fifth and the root an octave below, wide and
+hollow), **Triad**, **Seventh** or **Ninth**; and an Octave. If the garden has no
+bass, the garden supplies the chord changes itself, from the same attractor
+cycle, so pads and melodies still have a harmony to follow.
+
 There is a fifth type, **Noise**, which isn't in the starting garden: a bed of
 brown, pink or white noise whose brightness and level drift with its own orbit
 (see the Mixer section). Brown is a deep rumble, pink is natural like rain, and
@@ -201,6 +209,7 @@ settles into.
 | **Bass** | Loops the attractor cycle, mapped to scale degrees, so stable regions produce repeating bass lines on their own. In chaotic regions there is no cycle, so it holds the root |
 | **Melody** | Each note comes from the melody orbit's value. Structure limits leaps and pulls notes toward chord tones above the bass; Chaos widens leaps a little |
 | **Percussion** | Fires when the rhythm orbit crosses thresholds: rising through 0.5 → kick, big jumps → snare, rising through 0.8 → hat. In Melodic mode hits wait for their slot on the beat; in Free-form they fall loosely |
+| **Pad** | A slow chord built on the bass's current root (the scale's root, third and fifth stacked, then a seventh and ninth as chaos rises), voiced close together and held for at least a bar (half a bar when Melodic). When the chord changes, tones it shares with the last one keep sounding and only the others fade in and out, so it glides. Its filter opens and closes with its own orbit and brightens with chaos |
 | **Noise** | A noise bed through a low-pass filter. The instrument's own orbit sets the filter's cutoff (around a centre that depends on the colour) and a swell in level. Its light blinks on the beat so a steady bed still shows it is alive |
 | **Texture** | A detuned drone whose filter opens and spreads as λ rises, pink-noise wind that fades in with chaos, and a cloud of high grains whose density follows chaos |
 | **Evolution** | The listener's walk (see below) — the music develops as it moves |
@@ -530,6 +539,25 @@ master volume → limiter → soft clipper → speakers
     left the value alone (the swipe scrolled the page 105 px), and dragging the
     handle changed it. Not yet felt on a real phone.
 
+22. **A Pad instrument** — slow chords that follow the bass. The chord is the
+    bass's current root with a third and fifth above it in the scale (so it
+    stays in key), plus a seventh and ninth as chaos rises; it is folded into a
+    two-octave window so neighbouring chords sit close together. A chord holds
+    for at least a bar so a fast bass doesn't make it thrash, and tones shared by
+    the old and new chord are left sounding, which gives smooth voice leading.
+    Notes are reported to MIDI when they end, since their length isn't known
+    when they start (a General MIDI "new age pad" program on its own track).
+    A garden with no bass used to leave the melodies on one chord for ever;
+    now the garden itself picks chords from the attractor cycle when there is no
+    bass. Checked offline: no clicks at any Structure setting; chords change on
+    the bass's roots (a 4-chord cycle gave 12–24 changes in 40 s depending on
+    Structure); the pad sits about 3–6 dB under the melody, as a bed should;
+    Light and Standard are level-matched to within 0.1 dB (Light uses a single
+    oscillator per voice, which was 5 dB louder until trimmed). It costs about as
+    much CPU as another melody (+0.22 of a core in the offline measure on top of
+    the default four, +0.14 in Light), which is why it isn't in the starting
+    garden.
+
 ## Known limitations
 
 - **The sound balance hasn't been tuned by ear.** Levels were set from
@@ -602,13 +630,14 @@ src/
     thumbnail.ts       Thumbnails for saved gardens
   audio/
     garden.ts          The Chaotic Garden engine: clock, shared effects, master, quality, runs the instruments
-    instruments/       One class per instrument type (bass, melody, percussion, texture, noise), a
+    instruments/       One class per instrument type (bass, melody, percussion, texture, noise, pad), a
                        shared base that owns the mixer strip, Structure offset and timing, and the
                        interface between them and the garden
     loadMeter.ts       Times an offline render of the current garden to report its CPU cost
     channel.ts         One mixer strip: effect, filter and sweep, pan, fader, sends
     mix.ts             Instrument list, mixer and melody-voice settings, defaults, validation
     scales.ts          Scales and note mapping
+    chords.ts          How the pad's chords are built and voiced from a root degree
     recording.ts       Records a take: WAV, compressed audio and MIDI together
     pcmCapture.ts      Audio worklet that captures uncompressed output for WAV
     wav.ts             WAV file writer

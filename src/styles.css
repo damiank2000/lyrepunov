@@ -995,3 +995,17 @@ input:focus-visible {
 .load-health p {
   margin: 6px 0;
 }
+
+/* Effect chain: one block per effect, with its type, reorder and remove buttons, and its amount */
+.effect-slot {
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border);
+}
+.effect-slot:first-of-type {
+  border-top: 0;
+}
+.effect-buttons {
+  display: flex;
+  gap: 0.25rem;
+  align-items: flex-end;
+}

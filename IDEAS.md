@@ -8,13 +8,10 @@ sessions), **L** (a project).
 ## Todo
 
 Things decided on, as opposed to ideas that might happen. Roughly in the order
-that makes sense to build them: the first item is what the next three need.
+that makes sense to build them. (Multiple effects per instrument is done: see
+the README's Project history. The effect chain it added is what the next three
+build on.)
 
-- **Multiple effects per instrument (M).** Today a strip has one character
-  effect (chorus, phaser, distortion, bitcrusher or auto-filter). Allow a chain
-  of several, each with its own amount, in a set order. Saved gardens and share
-  links must keep loading: an old single effect becomes a chain of one, and the
-  sanitize function needs a default and a test.
 - **Move the auto-sweeping filter into the effects (S–M).** The tempo-synced
   filter sweep is a separate part of the strip and the "auto-filter" is a
   different effect. Make the sweep a normal effect in the chain, so it can be

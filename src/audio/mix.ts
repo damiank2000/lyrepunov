@@ -9,8 +9,18 @@ export const LEGACY_LAYERS: LegacyLayer[] = ["bass", "melody", "percussion", "te
 /** What each type is called by default. */
 export const LAYER_LABELS: Record<Layer, string> = { bass: "Bass", melody: "Melody", percussion: "Percussion", texture: "Texture", noise: "Noise", pad: "Pad" };
 
-export const CHARACTERS = ["None", "Chorus", "Phaser", "Distortion", "Bitcrusher", "Auto-filter"] as const;
-export type Character = (typeof CHARACTERS)[number];
+export const EFFECT_TYPES = ["Chorus", "Phaser", "Distortion", "Bitcrusher", "Auto-filter"] as const;
+export type EffectType = (typeof EFFECT_TYPES)[number];
+
+/** One effect in an instrument's chain. */
+export interface EffectSlot {
+  type: EffectType;
+  amount: number; // 0..1, how strongly it is applied (0 is dry)
+}
+
+/** The most effects one instrument's chain holds. Each is a live audio node, so this is modest. */
+export const MAX_EFFECTS = 4;
+export const DEFAULT_EFFECT_AMOUNT = 0.5;
 
 export const FILTER_TYPES = ["lowpass", "highpass", "bandpass"] as const;
 export type FilterType = (typeof FILTER_TYPES)[number];
@@ -33,8 +43,8 @@ export interface ChannelMix {
   slope: Slope; // dB per octave
   lfoRate: LfoRate;
   lfoDepth: number; // 0..1, up to ±3 octaves
-  character: Character;
-  amount: number; // 0..1
+  /** The effect chain, in signal order (the first effect hears the instrument first). Empty is dry. */
+  effects: EffectSlot[];
 }
 
 export type Mix = Record<LegacyLayer, ChannelMix>;
@@ -72,8 +82,7 @@ const flat: ChannelMix = {
   slope: 12,
   lfoRate: "Off",
   lfoDepth: 0.5,
-  character: "None",
-  amount: 0.5,
+  effects: [],
 };
 
 export const DEFAULT_MIX: Record<Layer, ChannelMix> = {
@@ -165,6 +174,28 @@ const oneOf = <T>(list: readonly T[], v: unknown, fallback: T): T => (list.inclu
 
 const obj = (v: unknown) => (typeof v === "object" && v !== null ? v : {}) as Record<string, unknown>;
 
+/**
+ * Validates an untrusted effect chain. Unknown effects are dropped and the chain is capped. Mixes saved
+ * when an instrument had a single `character` and `amount` become a chain of one (or none for "None").
+ */
+export function sanitizeEffects(c: Record<string, unknown>, fallback: EffectSlot[]): EffectSlot[] {
+  if (Array.isArray(c.effects)) {
+    const out: EffectSlot[] = [];
+    for (const item of c.effects) {
+      const o = obj(item);
+      if (!EFFECT_TYPES.includes(o.type as EffectType)) continue;
+      out.push({ type: o.type as EffectType, amount: num(o.amount, 0, 1, DEFAULT_EFFECT_AMOUNT) });
+      if (out.length === MAX_EFFECTS) break;
+    }
+    return out;
+  }
+  if (EFFECT_TYPES.includes(c.character as EffectType)) {
+    return [{ type: c.character as EffectType, amount: num(c.amount, 0, 1, DEFAULT_EFFECT_AMOUNT) }];
+  }
+  if (c.character === "None") return [];
+  return fallback;
+}
+
 /** Validates one untrusted channel's mix; anything missing or invalid falls back to `d`. */
 export function sanitizeChannelMix(data: unknown, d: ChannelMix): ChannelMix {
   const c = obj(data);
@@ -180,8 +211,7 @@ export function sanitizeChannelMix(data: unknown, d: ChannelMix): ChannelMix {
     slope: oneOf(SLOPES, c.slope, d.slope),
     lfoRate: typeof c.lfoRate === "string" && c.lfoRate in LFO_RATES ? (c.lfoRate as LfoRate) : d.lfoRate,
     lfoDepth: num(c.lfoDepth, 0, 1, d.lfoDepth),
-    character: oneOf(CHARACTERS, c.character, d.character),
-    amount: num(c.amount, 0, 1, d.amount),
+    effects: sanitizeEffects(c, d.effects),
   };
 }
 

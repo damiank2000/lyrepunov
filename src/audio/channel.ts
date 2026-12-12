@@ -1,10 +1,10 @@
 import * as Tone from "tone";
-import { cutoffToFrequency, LFO_MAX_CENTS, lfoFrequency, resonanceToQ, VOLUME_OFF, type ChannelMix, type Character } from "./mix";
+import { cutoffToFrequency, LFO_MAX_CENTS, lfoFrequency, resonanceToQ, VOLUME_OFF, type ChannelMix, type EffectSlot, type EffectType } from "./mix";
 
 type CharacterEffect = Tone.Chorus | Tone.Phaser | Tone.Distortion | Tone.BitCrusher | Tone.AutoFilter;
 
-function createEffect(character: Character): CharacterEffect | null {
-  switch (character) {
+function createEffect(type: EffectType): CharacterEffect {
+  switch (type) {
     case "Chorus":
       return new Tone.Chorus({ frequency: 1.5, delayTime: 3.5, depth: 0.7, spread: 180 }).start();
     case "Phaser":
@@ -15,8 +15,6 @@ function createEffect(character: Character): CharacterEffect | null {
       return new Tone.BitCrusher(6);
     case "Auto-filter":
       return new Tone.AutoFilter({ frequency: 0.3, baseFrequency: 200, octaves: 4 }).start();
-    case "None":
-      return null;
   }
 }
 
@@ -29,16 +27,15 @@ function applyAmount(effect: CharacterEffect, amount: number) {
 
 /**
  * One mixer strip:
- *   input → character effect → filter → pan → fader → mute ─┬→ master
- *                                  ↑                        ├→ reverb send
- *                     tempo-synced sweep (detune)           └→ delay send
+ *   input → effect 1 → … → effect N → filter → pan → fader → mute ─┬→ master
+ *           (0 to MAX_EFFECTS)             ↑                       ├→ reverb send
+ *                             tempo-synced sweep (detune)          └→ delay send
  * Sends are post-fader, so muting or pulling the fader down also silences them.
  * The sweep moves the filter's detune in cents, so it sweeps evenly in pitch.
  */
 export class Channel {
   readonly input = new Tone.Gain();
-  private effect: CharacterEffect | null = null;
-  private character: Character = "None";
+  private effects: { type: EffectType; node: CharacterEffect }[] = [];
   private filter = new Tone.Filter({ type: "lowpass", frequency: 20000, Q: 0.7 });
   private sweep = new Tone.LFO({ frequency: 1, min: 0, max: 0 });
   private panner = new Tone.Panner(0);
@@ -63,8 +60,7 @@ export class Channel {
    * At VOLUME_OFF the channel is silenced outright, sends included.
    */
   apply(mix: ChannelMix, baseDb: number, muted: boolean, bpm: number, jump = false) {
-    if (mix.character !== this.character) this.setCharacter(mix.character);
-    if (this.effect) applyAmount(this.effect, mix.amount);
+    this.applyEffects(mix.effects);
     this.applyFilter(mix, bpm);
     this.panner.pan.rampTo(mix.pan, 0.1);
     // A strip added while playing starts at its level; ramping up from 0 dB would blare for 0.3 s
@@ -82,7 +78,7 @@ export class Channel {
 
   dispose() {
     this.sweep.stop();
-    for (const node of [this.input, this.effect, this.filter, this.sweep, this.panner, this.fader, this.muteGain, this.reverbSend, this.delaySend]) node?.dispose();
+    for (const node of [this.input, ...this.effects.map((e) => e.node), this.filter, this.sweep, this.panner, this.fader, this.muteGain, this.reverbSend, this.delaySend]) node?.dispose();
   }
 
   private applyFilter(mix: ChannelMix, bpm: number) {
@@ -104,12 +100,21 @@ export class Channel {
     }
   }
 
-  private setCharacter(character: Character) {
+  /** Brings the chain in line with the mix: rewires only if the list of effect types changed, then sets amounts. */
+  private applyEffects(slots: readonly EffectSlot[]) {
+    const unchanged = slots.length === this.effects.length && slots.every((s, i) => s.type === this.effects[i].type);
+    if (!unchanged) this.rewire(slots);
+    slots.forEach((s, i) => applyAmount(this.effects[i].node, s.amount));
+  }
+
+  /** Rebuilds the chain, keeping any effect that is still the same type in the same position. */
+  private rewire(slots: readonly EffectSlot[]) {
+    const old = this.effects;
+    const next = slots.map((s, i) => (old[i]?.type === s.type ? old[i] : { type: s.type, node: createEffect(s.type) }));
     this.input.disconnect();
-    this.effect?.dispose();
-    this.effect = createEffect(character);
-    this.character = character;
-    if (this.effect) this.input.chain(this.effect, this.filter);
-    else this.input.connect(this.filter);
+    for (const e of old) e.node.disconnect();
+    for (const e of old) if (!next.includes(e)) e.node.dispose();
+    this.effects = next;
+    this.input.chain(...next.map((e) => e.node), this.filter);
   }
 }

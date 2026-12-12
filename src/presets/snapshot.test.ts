@@ -11,7 +11,7 @@ const custom = {
   scale: "Dorian" as const,
   evolve: false,
   instruments: DEFAULT_SNAPSHOT.instruments.map((i) =>
-    i.type === "percussion" ? { ...i, name: "Drums", mix: { ...i.mix, pan: -0.4, character: "Bitcrusher" as const, amount: 0.8 } } : i,
+    i.type === "percussion" ? { ...i, name: "Drums", mix: { ...i.mix, pan: -0.4, effects: [{ type: "Bitcrusher" as const, amount: 0.8 }, { type: "Chorus" as const, amount: 0.3 }] } } : i,
   ),
 };
 
@@ -85,7 +85,7 @@ describe("gardens saved before instruments were a list (version 1)", () => {
       ["texture", "texture", "Texture"],
     ]);
     const get = (id: string) => s.instruments.find((i) => i.id === id)!;
-    expect(get("percussion").mix).toMatchObject({ pan: -0.4, character: "Bitcrusher", amount: 0.8 });
+    expect(get("percussion").mix).toMatchObject({ pan: -0.4, effects: [{ type: "Bitcrusher", amount: 0.8 }] });
     expect(get("texture").mix.cutoff).toBeCloseTo(0.3); // the older "tone" setting still carries over
     expect(get("melody").voice).toMatchObject({ waveform: "Sawtooth", octave: 1 });
     expect(get("bass").voice).toBeUndefined();
@@ -137,6 +137,22 @@ describe("instrument lists (version 2)", () => {
     const [plain, extreme] = load([{ type: "bass" }, { type: "bass", structure: 9, timing: -9, octave: 7.4 }]);
     expect([plain.structure, plain.timing, plain.octave]).toEqual([0, 0, 0]);
     expect([extreme.structure, extreme.timing, extreme.octave]).toEqual([1, -1, 2]);
+  });
+
+  it("load an instrument saved with one effect (before effect chains) as a chain of one", () => {
+    const [old, plain] = load([
+      { type: "melody", mix: { character: "Phaser", amount: 0.25 } },
+      { type: "bass", mix: { character: "None", amount: 0.5 } },
+    ]);
+    expect(old.mix.effects).toEqual([{ type: "Phaser", amount: 0.25 }]);
+    expect(plain.mix.effects).toEqual([]);
+  });
+
+  it("round-trip an effect chain unchanged, in order", () => {
+    const chain = [{ type: "Distortion", amount: 0.9 }, { type: "Auto-filter", amount: 0.2 }, { type: "Chorus", amount: 0.6 }];
+    const once = load([{ type: "bass", mix: { effects: chain } }]);
+    expect(once[0].mix.effects).toEqual(chain);
+    expect(load(JSON.parse(JSON.stringify(once)))).toEqual(once);
   });
 
   it("give noise instruments a colour and movement, and fix invalid ones", () => {

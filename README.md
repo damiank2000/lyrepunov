@@ -148,8 +148,14 @@ active waveform, sweep or effect, and a dot if it differs from the default.
 - **Filter**: low-, high- or band-pass, 12 or 24 dB/oct, **Cutoff**,
   **Resonance** (Smooth → Squelchy) and a **Sweep** synced to the tempo
   (4 bars down to ⅛ notes) with a **Depth** of up to ±3 octaves.
-- **Effect**: one character effect — chorus, phaser, distortion, bitcrusher or
-  auto-filter — with an **Amount**.
+- **Effects**: a chain of up to **4** effects per instrument, each one of
+  chorus, phaser, distortion, bitcrusher or auto-filter, with its own
+  **Amount**. They run in order, top to bottom, before the filter, so order
+  matters (distortion then bitcrusher sounds different from the reverse). **+
+  Add effect** adds one at the end (it picks a type not already in the chain,
+  where there is one); each has **▲ ▼** to move it earlier or later and **✕**
+  to remove it. The same effect may appear more than once. A collapsed strip
+  shows the chain as badges, in order.
 - **Level**: pan, and **sends** to a shared reverb and a shared delay. (Each
   layer's volume is its fader in the layer rows above.)
 
@@ -229,7 +235,7 @@ candidate is off-screen it turns around.
 
 ```
 each layer's instruments
-  → strip: character effect → filter (+ tempo-synced sweep) → pan → fader → mute ─┬→ master
+  → strip: up to 4 effects  → filter (+ tempo-synced sweep) → pan → fader → mute ─┬→ master
                                                                                    ├→ reverb send ┐
                                                                                    └→ delay send ─┤
 shared reverb (→ damping filter → level) / delay (delay also feeds the reverb) ────────→ master ┘
@@ -382,6 +388,20 @@ master volume → limiter → soft clipper → speakers
   names, identify an instrument, so renaming is free and two can share a name.
   The old four got their old layer names as ids, which is how mutes and
   version 1 gardens map across.
+- **An effect chain is a list, kept in order, and capped at four.** A strip used
+  to have one "character" effect and an amount. It now has a list of
+  `{ type, amount }` slots, so effects can be stacked and reordered. Older
+  gardens and share links hold the single `character` and `amount`; on load they
+  become a chain of one (or none for "None"), and a saved `effects` list wins
+  over them, so a garden round-trips unchanged. Unknown effects are dropped and
+  the list is cut to four, because each effect is a live audio node and a phone
+  has little spare CPU (eight instruments of four effects each would be 32). The
+  strip wiring keeps an effect when its position and type are unchanged, so
+  moving a slider or adding an effect at the end doesn't restart the others'
+  oscillators; only a change of type or order rewires. Checked by rendering a
+  strip offline in headless Edge: a chain edited after it was built renders
+  sample-for-sample like the same chain built directly (difference 0), and order
+  changes the sound.
 - **The maths, MIDI writer, WAV encoder, snapshot format and mix settings are
   plain TypeScript with no audio dependencies**, so they're unit-tested
   directly.
@@ -570,6 +590,13 @@ master volume → limiter → soft clipper → speakers
     a headless test), and a long tail costs more CPU. Light multiplies the
     chosen length by 0.45. Level and Damping are smooth, cheap changes. Not yet
     auditioned by ear.
+24. **Several effects per instrument** — a strip's single effect became a chain
+    of up to four, each with its own amount, which can be added, removed and
+    reordered (see Mixer and Design decisions). Gardens saved with one effect
+    load as a chain of one, tested for both the old saved-garden shape and the
+    new one. Also fixed a flaky test: the load-meter test imports the audio
+    library, which could take over the default 5 s on a busy machine and fail
+    the run; it now allows 30 s. Not yet auditioned by ear.
 
 ## Known limitations
 
@@ -604,6 +631,11 @@ master volume → limiter → soft clipper → speakers
 - **Texture octave collapses at the top.** The grains are already high, so with
   the octave raised the notes that would pass the highest pitch worth playing
   (MIDI 108) are folded back down, and some share a pitch.
+- **Effect chains cost CPU, and aren't measured on a phone.** Each effect is a
+  live audio node, so a garden with many long chains is heavier. Use **Measure
+  audio load** after adding them. Reordering or changing the type of an effect
+  rewires the strip, which could in principle click on a held note; none was
+  heard in testing, but it was checked offline rather than by ear.
 - **Muting saves CPU, but removing saves more.** A silent instrument stops
   triggering notes and the texture's drone and wind stop, but its synth, strip
   and effect nodes stay in the graph, and the shared reverb and delay always

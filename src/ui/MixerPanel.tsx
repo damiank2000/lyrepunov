@@ -1,6 +1,10 @@
 import {
-  CHARACTERS,
   cutoffToFrequency,
+  DEFAULT_EFFECT_AMOUNT,
+  EFFECT_TYPES,
+  MAX_EFFECTS,
+  type EffectSlot,
+  type EffectType,
   DEFAULT_MELODY_VOICE,
   DEFAULT_MIX,
   DEFAULT_NOISE_VOICE,
@@ -21,7 +25,6 @@ import {
   SLOPES,
   WAVEFORMS,
   type ChannelMix,
-  type Character,
   type FilterType,
   type InstrumentConfig,
   type LfoRate,
@@ -46,8 +49,11 @@ const formatHz = (cutoff: number) => {
 
 const sameAs = <T extends object>(a: T, b: T) => (Object.keys(b) as (keyof T)[]).every((k) => a[k] === b[k]);
 
-// Volume lives in the layer rows above the mixer, so strips ignore it for "changed" and reset
-const withoutVolume = ({ volume, ...rest }: ChannelMix) => rest;
+const sameEffects = (a: EffectSlot[], b: EffectSlot[]) => a.length === b.length && a.every((e, i) => e.type === b[i].type && e.amount === b[i].amount);
+
+// Volume lives in the layer rows above the mixer, so strips ignore it for "changed" and reset.
+// Effects are a list, compared on their own, so a chain that was emptied again isn't "changed".
+const withoutVolume = ({ volume, effects, ...rest }: ChannelMix) => rest;
 
 interface Props {
   instruments: InstrumentConfig[];
@@ -106,8 +112,10 @@ function Strip({ inst, structure, onRemove, canMoveUp, canMoveDown, onMove, onCh
   const isPad = layer === "pad";
   const pad = inst.pad ?? DEFAULT_PAD_VOICE;
   const setPad = (patch: Partial<PadVoice>) => onChange({ ...inst, pad: { ...pad, ...patch } });
+  const setEffects = (effects: EffectSlot[]) => set({ effects });
   const changed =
     !sameAs(withoutVolume(c), withoutVolume(DEFAULT_MIX[layer])) ||
+    !sameEffects(c.effects, DEFAULT_MIX[layer].effects) ||
     (isMelody && !sameAs(melodyVoice, DEFAULT_MELODY_VOICE)) ||
     (isNoise && !sameAs(noise, DEFAULT_NOISE_VOICE)) ||
     (isPad && !sameAs(pad, DEFAULT_PAD_VOICE)) ||
@@ -142,7 +150,11 @@ function Strip({ inst, structure, onRemove, canMoveUp, canMoveDown, onMove, onCh
                 <span className="strip-fx">Envelope</span>
               )}
               {c.lfoRate !== "Off" && <span className="strip-fx">Sweep</span>}
-              {c.character !== "None" && <span className="strip-fx">{c.character}</span>}
+              {c.effects.map((e, i) => (
+                <span key={i} className="strip-fx">
+                  {e.type}
+                </span>
+              ))}
               {changed && <span className="strip-changed" title="Changed from default" />}
             </span>
           </summary>
@@ -384,16 +396,72 @@ function Strip({ inst, structure, onRemove, canMoveUp, canMoveDown, onMove, onCh
             </fieldset>
 
             <fieldset className="strip-group">
-              <legend>Effect</legend>
-              <Select
-                label="Character"
-                value={c.character}
-                options={CHARACTERS.map((ch) => ({ value: ch as Character, label: ch }))}
-                onChange={(character) => set({ character })}
-              />
-              {c.character !== "None" && (
-                <Slider label="Amount" value={c.amount} min={0} max={1} step={0.01} format={pct} onChange={(amount) => set({ amount })} />
-              )}
+              <legend>Effects</legend>
+              {c.effects.length === 0 && <p className="hint">No effects. They run in order, top to bottom, before the filter.</p>}
+              {c.effects.map((fx, i) => (
+                <div key={i} className="effect-slot">
+                  <div className="row even">
+                    <Select
+                      label={`Effect ${i + 1}`}
+                      value={fx.type}
+                      options={EFFECT_TYPES.map((t) => ({ value: t as EffectType, label: t }))}
+                      onChange={(type) => setEffects(c.effects.map((e, j) => (j === i ? { ...e, type } : e)))}
+                    />
+                    <div className="effect-buttons">
+                      <button
+                        className="secondary icon"
+                        disabled={i === 0}
+                        title="Move earlier in the chain"
+                        aria-label={`Move effect ${i + 1} earlier`}
+                        onClick={() => {
+                          const next = [...c.effects];
+                          [next[i - 1], next[i]] = [next[i], next[i - 1]];
+                          setEffects(next);
+                        }}
+                      >
+                        ▲
+                      </button>
+                      <button
+                        className="secondary icon"
+                        disabled={i === c.effects.length - 1}
+                        title="Move later in the chain"
+                        aria-label={`Move effect ${i + 1} later`}
+                        onClick={() => {
+                          const next = [...c.effects];
+                          [next[i], next[i + 1]] = [next[i + 1], next[i]];
+                          setEffects(next);
+                        }}
+                      >
+                        ▼
+                      </button>
+                      <button
+                        className="secondary icon"
+                        title="Remove this effect"
+                        aria-label={`Remove effect ${i + 1}`}
+                        onClick={() => setEffects(c.effects.filter((_, j) => j !== i))}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+                  <Slider
+                    label="Amount"
+                    value={fx.amount}
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    format={pct}
+                    onChange={(amount) => setEffects(c.effects.map((e, j) => (j === i ? { ...e, amount } : e)))}
+                  />
+                </div>
+              ))}
+              <button
+                className="secondary"
+                disabled={c.effects.length >= MAX_EFFECTS}
+                onClick={() => setEffects([...c.effects, { type: EFFECT_TYPES.find((t) => !c.effects.some((e) => e.type === t)) ?? EFFECT_TYPES[0], amount: DEFAULT_EFFECT_AMOUNT }])}
+              >
+                {c.effects.length >= MAX_EFFECTS ? `Effects full (${MAX_EFFECTS})` : "+ Add effect"}
+              </button>
             </fieldset>
 
             <fieldset className="strip-group">

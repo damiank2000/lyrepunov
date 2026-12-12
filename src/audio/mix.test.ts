@@ -18,6 +18,7 @@ import {
   addableInstrument,
   DEFAULT_INSTRUMENTS,
   MAX_INSTRUMENTS,
+  MAX_EFFECTS,
 } from "./mix";
 
 // Gardens saved before instruments were a list had these four layers only
@@ -59,11 +60,44 @@ describe("sanitizeMix", () => {
       slope: 24,
       lfoRate: "1 bar",
       lfoDepth: 0.8,
-      character: "Chorus",
-      amount: 0.7,
+      effects: [{ type: "Chorus", amount: 0.7 }], // the older single character and amount become a chain of one
     });
-    expect(mix.percussion).toMatchObject({ volume: -40, character: "None", filterType: "lowpass", slope: 12, lfoRate: "Off" });
+    expect(mix.percussion).toMatchObject({ volume: -40, effects: [], filterType: "lowpass", slope: 12, lfoRate: "Off" });
     expect(mix.bass).toEqual(DEFAULT_MIX.bass);
+  });
+
+  it("loads mixes saved with a single effect (character and amount) as a chain of one", () => {
+    expect(sanitizeMix({ bass: { character: "Phaser", amount: 0.2 } }).bass.effects).toEqual([{ type: "Phaser", amount: 0.2 }]);
+    expect(sanitizeMix({ bass: { character: "Distortion" } }).bass.effects).toEqual([{ type: "Distortion", amount: 0.5 }]);
+    expect(sanitizeMix({ bass: { character: "None", amount: 0.9 } }).bass.effects).toEqual([]);
+    expect(sanitizeMix({ bass: { character: "Flanger" } }).bass.effects).toEqual([]); // unknown: the default (none)
+  });
+
+  it("keeps an effect chain in order, with amounts clamped", () => {
+    const { effects } = sanitizeMix({
+      bass: { effects: [{ type: "Distortion", amount: 2 }, { type: "Chorus", amount: 0.3 }, { type: "Phaser" }] },
+    }).bass;
+    expect(effects).toEqual([
+      { type: "Distortion", amount: 1 },
+      { type: "Chorus", amount: 0.3 },
+      { type: "Phaser", amount: 0.5 }, // a missing amount gets the default
+    ]);
+  });
+
+  it("drops unknown effects from a chain, and caps its length", () => {
+    const junk = [null, 5, { type: "Flanger" }, { type: "None" }, { amount: 0.5 }];
+    expect(sanitizeMix({ bass: { effects: junk } }).bass.effects).toEqual([]);
+    const many = Array.from({ length: 10 }, () => ({ type: "Chorus", amount: 0.4 }));
+    expect(sanitizeMix({ bass: { effects: many } }).bass.effects).toHaveLength(MAX_EFFECTS);
+  });
+
+  it("prefers an effect chain over the older single effect, and an empty chain stays empty", () => {
+    expect(sanitizeMix({ bass: { effects: [], character: "Chorus", amount: 1 } }).bass.effects).toEqual([]);
+    expect(sanitizeMix({ bass: { effects: [{ type: "Phaser", amount: 0.1 }], character: "Chorus" } }).bass.effects).toEqual([{ type: "Phaser", amount: 0.1 }]);
+  });
+
+  it("gives every default strip an empty chain", () => {
+    for (const mix of Object.values(DEFAULT_MIX)) expect(mix.effects).toEqual([]);
   });
 
   it("carries an older mix's tone setting over as the low-pass cutoff", () => {
@@ -202,7 +236,8 @@ describe("addableInstrument", () => {
 });
 
 describe("load meter", () => {
-  it("calls a low reading comfortable, a high one busy, and a very high one too heavy", async () => {
+  // The first import of the audio library can take longer than the default 5 s on a busy machine
+  it("calls a low reading comfortable, a high one busy, and a very high one too heavy", { timeout: 30000 }, async () => {
     const { loadLevel } = await import("./loadMeter");
     expect(loadLevel(0.3)).toBe("comfortable");
     expect(loadLevel(0.5)).toBe("comfortable");

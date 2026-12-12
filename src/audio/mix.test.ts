@@ -143,6 +143,15 @@ describe("sanitizeMix", () => {
     expect(effects[2]).toEqual({ ...defaultEffect("Filter sweep"), amount: 0.4, wave: "triangle", cutoff: 1, resonance: 0 });
   });
 
+  it("keeps a Delay's echo, repeat and speed, and clamps invalid ones", () => {
+    const { effects } = sanitizeMix({
+      bass: { effects: [{ type: "Delay", amount: 0.8, repeat: 0.7, time: 450, rate: "1 bar" }, { type: "Delay", amount: 2, repeat: "x", time: 5 }, { type: "Delay", time: 99999 }] },
+    }).bass;
+    expect(effects[0]).toEqual({ type: "Delay", amount: 0.8, repeat: 0.7, time: 450 });
+    expect(effects[1]).toEqual({ ...defaultEffect("Delay"), amount: 1, time: 20 });
+    expect(effects[2]).toEqual({ ...defaultEffect("Delay"), time: 1000 });
+  });
+
   it("leaves LFO settings off the other effects", () => {
     const [fx] = sanitizeMix({ bass: { effects: [{ type: "Chorus", amount: 0.4, rate: "1 bar", wave: "sine", cutoff: 0.5 }] } }).bass.effects;
     expect(fx).toEqual({ type: "Chorus", amount: 0.4 });

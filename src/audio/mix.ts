@@ -9,7 +9,7 @@ export const LEGACY_LAYERS: LegacyLayer[] = ["bass", "melody", "percussion", "te
 /** What each type is called by default. */
 export const LAYER_LABELS: Record<Layer, string> = { bass: "Bass", melody: "Melody", percussion: "Percussion", texture: "Texture", noise: "Noise", pad: "Pad" };
 
-export const EFFECT_TYPES = ["Chorus", "Phaser", "Distortion", "Bitcrusher", "Filter sweep", "Auto-pan", "Volume sweep"] as const;
+export const EFFECT_TYPES = ["Chorus", "Phaser", "Distortion", "Bitcrusher", "Filter sweep", "Auto-pan", "Volume sweep", "Delay"] as const;
 export type EffectType = (typeof EFFECT_TYPES)[number];
 
 /** The effects driven by an LFO (a low-frequency oscillator) whose rate follows the tempo. */
@@ -40,7 +40,14 @@ export interface EffectSlot {
   cutoff?: number; // 0..1, the middle of the sweep, exponential 20 Hz .. 20 kHz
   resonance?: number; // 0..1
   slope?: Slope;
+  /** Delay only: how many repeats, 0..1 (a few quiet ones up to a long trail). `amount` is its echo, the wet mix. */
+  repeat?: number;
+  /** Delay only: the time between repeats, in milliseconds (its speed). */
+  time?: number;
 }
+
+/** The range of an effect delay's time between repeats, in milliseconds. */
+export const DELAY_TIME_RANGE = [20, 1000] as const;
 
 /** The most effects one instrument's chain holds. Each is a live audio node, so this is modest. */
 export const MAX_EFFECTS = 4;
@@ -71,6 +78,8 @@ export function defaultEffect(type: EffectType): EffectSlot {
       return { type, amount: 0.7, rate: "½ note", wave: "sine" };
     case "Volume sweep":
       return { type, amount: 0.5, rate: "⅛ note", wave: "sine" };
+    case "Delay":
+      return { type, amount: 0.35, repeat: 0.4, time: 300 };
     default:
       return { type, amount: DEFAULT_EFFECT_AMOUNT };
   }
@@ -245,6 +254,11 @@ function sanitizeEffectSlot(item: unknown): EffectSlot | null {
   const type = o.type as EffectType;
   const d = defaultEffect(type);
   const slot: EffectSlot = { type, amount: num(o.amount, 0, 1, d.amount) };
+  if (type === "Delay") {
+    slot.repeat = num(o.repeat, 0, 1, d.repeat!);
+    slot.time = num(o.time, DELAY_TIME_RANGE[0], DELAY_TIME_RANGE[1], d.time!);
+    return slot;
+  }
   if (!isLfoEffect(type)) return slot;
   slot.rate = isRate(o.rate) && o.rate !== "Off" ? o.rate : d.rate;
   slot.wave = oneOf(LFO_WAVES, o.wave, d.wave!);

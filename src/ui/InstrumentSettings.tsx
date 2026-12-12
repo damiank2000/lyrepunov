@@ -1,6 +1,7 @@
 import {
   cutoffToFrequency,
   defaultEffect,
+  DELAY_TIME_RANGE,
   EFFECT_TYPES,
   isLfoEffect,
   LFO_EFFECT_RATES,
@@ -424,14 +425,38 @@ export function InstrumentSettings({ inst, structure, onRemove, canMoveUp, canMo
                     </div>
                   )}
                   <Slider
-                    label={isLfoEffect(fx.type) ? "Depth" : "Amount"}
+                    label={isLfoEffect(fx.type) ? "Depth" : fx.type === "Delay" ? "Echo" : "Amount"}
                     value={fx.amount}
                     min={0}
                     max={1}
                     step={0.01}
                     format={pct}
+                    ends={fx.type === "Delay" ? ["Dry", "Wet"] : undefined}
                     onChange={(amount) => patchEffect(i, { amount })}
                   />
+                  {fx.type === "Delay" && (
+                    <>
+                      <Slider
+                        label="Repeat"
+                        value={fx.repeat ?? 0.4}
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        format={pct}
+                        ends={["Once", "Long trail"]}
+                        onChange={(repeat) => patchEffect(i, { repeat })}
+                      />
+                      <Slider
+                        label="Speed"
+                        value={fx.time ?? 300}
+                        min={DELAY_TIME_RANGE[0]}
+                        max={DELAY_TIME_RANGE[1]}
+                        step={5}
+                        format={(ms) => `${Math.round(ms)} ms`}
+                        onChange={(time) => patchEffect(i, { time })}
+                      />
+                    </>
+                  )}
                 </div>
               ))}
               <button

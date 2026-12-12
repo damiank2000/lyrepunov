@@ -181,6 +181,10 @@ summarising what has changed: **Reset** is greyed out while nothing has.
   - **Volume sweep**: an LFO (low-frequency oscillator) raises and lowers the
     volume, like a tremolo. **Rate**, **Wave** and **Depth** (100% fades to
     silence at the bottom of each cycle).
+  - **Delay**: repeating echoes of the instrument, separate from the shared
+    delay below. **Echo** is dry to wet, **Repeat** is how many repeats there
+    are (Once up to a long trail; the echoes always die away) and **Speed** is
+    the time between them in milliseconds (20–1000, not tied to the tempo).
 
   Rates for the three sweeps are note lengths at the garden's tempo, from 4
   bars down to 1/32 note; the wave is sine, triangle or square. There is no free
@@ -701,6 +705,11 @@ master volume → limiter → soft clipper → speakers
     include Mixer; a click opens that instrument's settings inside its own
     block, two can be open at once, an effect added there goes to that
     instrument only, and Move down and Remove at the bottom of the settings work.
+28. **A Delay effect** — an effect with its own echoes, so one instrument can
+    have a delay of its own while the shared delay (the Delay send) stays as
+    it was. Parameters: Echo (dry/wet), Repeat (feedback, held below 90% so it
+    always decays) and Speed (the time in ms). Saved gardens load as before;
+    a Delay's settings are checked on load and covered by tests.
 
 ## Known limitations
 

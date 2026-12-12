@@ -1,7 +1,7 @@
 import * as Tone from "tone";
-import { cutoffToFrequency, LFO_MAX_OCTAVES, lfoFrequency, resonanceToQ, VOLUME_OFF, type ChannelMix, type EffectSlot, type EffectType } from "./mix";
+import { cutoffToFrequency, DELAY_TIME_RANGE, LFO_MAX_OCTAVES, lfoFrequency, resonanceToQ, VOLUME_OFF, type ChannelMix, type EffectSlot, type EffectType } from "./mix";
 
-type ChainEffect = Tone.Chorus | Tone.Phaser | Tone.Distortion | Tone.BitCrusher | Tone.Filter | Tone.AutoPanner | Tone.Tremolo;
+type ChainEffect = Tone.Chorus | Tone.Phaser | Tone.Distortion | Tone.BitCrusher | Tone.Filter | Tone.AutoPanner | Tone.Tremolo | Tone.FeedbackDelay;
 
 /** An effect in the chain. A filter sweep is a filter plus the LFO that moves its detune. */
 interface ChainEntry {
@@ -36,6 +36,8 @@ function createSimpleEffect(type: EffectType): Exclude<ChainEffect, Tone.Filter>
       return new Tone.Distortion({ distortion: 0.5, oversample: "2x" });
     case "Bitcrusher":
       return new Tone.BitCrusher(6);
+    case "Delay":
+      return new Tone.FeedbackDelay({ delayTime: 0.3, feedback: 0.36, maxDelay: DELAY_TIME_RANGE[1] / 1000, wet: 0.35 });
     case "Auto-pan":
       return new Tone.AutoPanner({ frequency: 1, depth: 0.5 }).start();
     case "Volume sweep":
@@ -70,6 +72,11 @@ function applySlot({ node: effect, lfo }: ChainEntry, slot: EffectSlot, bpm: num
   if (effect instanceof Tone.Filter) return; // a filter sweep always has its LFO, handled above
   // The rest: amount is how wet the effect is, and 0 is fully dry
   effect.wet.rampTo(slot.amount, 0.1);
+  if (effect instanceof Tone.FeedbackDelay) {
+    // Repeat 0..1 is the feedback, held under 0.9 so the echoes always die away
+    effect.feedback.rampTo((slot.repeat ?? 0.4) * 0.9, 0.1);
+    effect.delayTime.rampTo((slot.time ?? 300) / 1000, 0.1);
+  }
   if (effect instanceof Tone.Distortion) effect.distortion = 0.15 + slot.amount * 0.85;
   if (effect instanceof Tone.BitCrusher) effect.bits.value = Math.round(8 - slot.amount * 5); // 8 bits down to 3
 }

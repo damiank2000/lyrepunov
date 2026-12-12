@@ -5,6 +5,40 @@ here, in any state of readiness. When an idea is built, move it to the README's
 Project history and delete it here. Effort: **S** (an evening), **M** (a few
 sessions), **L** (a project).
 
+## Todo
+
+Things decided on, as opposed to ideas that might happen. Roughly in the order
+that makes sense to build them: the first item is what the next three need.
+
+- **Multiple effects per instrument (M).** Today a strip has one character
+  effect (chorus, phaser, distortion, bitcrusher or auto-filter). Allow a chain
+  of several, each with its own amount, in a set order. Saved gardens and share
+  links must keep loading: an old single effect becomes a chain of one, and the
+  sanitize function needs a default and a test.
+- **Move the auto-sweeping filter into the effects (S–M).** The tempo-synced
+  filter sweep is a separate part of the strip and the "auto-filter" is a
+  different effect. Make the sweep a normal effect in the chain, so it can be
+  added, removed, ordered and used alongside others. Older gardens that used
+  the sweep must still sound the same, and the old auto-filter effect should
+  load as this one.
+- **New auto-pan effect (S).** Moves the instrument left and right with an LFO
+  (low-frequency oscillator), with rate (tempo-synced or free), depth and
+  waveform. Needs a MIDI-export check: panning isn't in the notes, so nothing
+  should change there.
+- **New LFO-driven volume sweep effect (S).** A tremolo-style effect where an
+  LFO moves the volume, with rate (tempo-synced or free), depth and waveform.
+  Sits in the chain like the others. Decide how it relates to the fader and the
+  mute stage (it should sit before them so Off still means silent).
+- **Collapsible settings sections, or sections behind buttons (S–M).** The
+  control panel is long. Let each section (Fractal, Music, Reverb, Mixer,
+  Recording, Saved gardens, Diagnostics) fold away, or open from a button.
+  Remember the state per device, with a sensible default on a phone. Check that
+  the sliders, the keyboard and screen readers still work.
+
+README changes to remember for each: **Using the app**, **Mixer**, **Audio
+signal path** (the diagram changes), **Design decisions**, **Project history**,
+and **Project layout** if files are added.
+
 ## Music
 
 - **Song sections / arrangement (M).** Let the garden move through scenes

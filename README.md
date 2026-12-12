@@ -144,6 +144,10 @@ summarising what has changed: **Reset** is greyed out while nothing has.
   +100%, added to the main Musical structure so this one instrument can be looser
   or tighter than the rest), **Timing** (up to half a sixteenth early or late)
   and **Octave** (bass, pad, and the texture's grains).
+- **Texture** (Texture only): **Mix**, the balance between the low drone (with
+  its wind) and the twinkling grains. In the middle (the default) both are as
+  loud as they always were; moving toward Drone turns the grains down to
+  silence at the end, and toward Twinkle does the same to the drone.
 - **Noise** (Noise only): **Colour** (brown, pink, white) and **Movement**: how
   far the orbit sweeps the noise's brightness (up to ±3 octaves) and swells its
   level. At 0 it's a steady bed. Structure sets the pace: long drifts in
@@ -740,6 +744,12 @@ master volume → limiter → soft clipper → speakers
     page is fetched. Checked in headless Edge against a production build:
     registered and cached on the first visit, reloaded and ran with the network
     off, and a changed build replaced the old files on the next visit.
+
+31. **Texture Mix** — a control for the balance between the drone and the
+    twinkling grains, equal in the middle, where the sound is exactly what it was
+    (older gardens load there). Checked by rendering the texture offline in
+    headless Edge: at Drone there are no grains, at Twinkle no drone, and the
+    middle plays both. Not yet auditioned by ear.
 
 ## Known limitations
 

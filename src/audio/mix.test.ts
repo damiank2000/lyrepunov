@@ -22,6 +22,9 @@ import {
   EFFECT_TYPES,
   defaultEffect,
   isLfoEffect,
+  sanitizeTextureVoice,
+  textureLevels,
+  DEFAULT_TEXTURE_VOICE,
 } from "./mix";
 
 // Gardens saved before instruments were a list had these four layers only
@@ -184,6 +187,23 @@ describe("sanitizeMix", () => {
     const mix = sanitizeMix({ texture: { tone: 0.3 } });
     expect(mix.texture.cutoff).toBe(0.3);
     expect(mix.texture.filterType).toBe("lowpass");
+  });
+});
+
+describe("texture balance", () => {
+  it("defaults to equal, keeps valid values and fixes invalid ones", () => {
+    expect(DEFAULT_TEXTURE_VOICE.balance).toBe(0.5);
+    expect(sanitizeTextureVoice(undefined)).toEqual({ balance: 0.5 });
+    expect(sanitizeTextureVoice({ balance: 0.2 })).toEqual({ balance: 0.2 });
+    expect(sanitizeTextureVoice({ balance: 4 })).toEqual({ balance: 1 });
+    expect(sanitizeTextureVoice({ balance: "x" })).toEqual({ balance: 0.5 });
+  });
+
+  it("leaves both at full in the middle, as before, and turns the other down past it", () => {
+    expect(textureLevels(0.5)).toEqual({ drone: 1, grains: 1 });
+    expect(textureLevels(0)).toEqual({ drone: 1, grains: 0 });
+    expect(textureLevels(1)).toEqual({ drone: 0, grains: 1 });
+    expect(textureLevels(0.25)).toEqual({ drone: 1, grains: 0.5 });
   });
 });
 

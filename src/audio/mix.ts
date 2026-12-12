@@ -168,6 +168,18 @@ export interface NoiseVoice {
 }
 export const DEFAULT_NOISE_VOICE: NoiseVoice = { color: "Brown", movement: 0.5 };
 
+/** The texture instrument's sound. */
+export interface TextureVoice {
+  /** 0..1: the mix between the drone (with its wind) at 0 and the twinkling grains at 1. In the middle both are as loud as they were before this was adjustable. */
+  balance: number;
+}
+export const DEFAULT_TEXTURE_VOICE: TextureVoice = { balance: 0.5 };
+
+/** How loud the drone and the grains are at a texture balance, each 0..1. The middle leaves both at full, and moving away turns the other down to silence. */
+export function textureLevels(balance: number): { drone: number; grains: number } {
+  return { drone: Math.min(1, 2 * (1 - balance)), grains: Math.min(1, 2 * balance) };
+}
+
 export const PAD_CHORDS = ["Auto", "Open", "Triad", "Seventh", "Ninth"] as const;
 export type PadChord = (typeof PAD_CHORDS)[number];
 
@@ -335,6 +347,10 @@ export function sanitizeNoiseVoice(data: unknown): NoiseVoice {
   return { color: oneOf(NOISE_COLORS, o.color, DEFAULT_NOISE_VOICE.color), movement: num(o.movement, 0, 1, DEFAULT_NOISE_VOICE.movement) };
 }
 
+export function sanitizeTextureVoice(data: unknown): TextureVoice {
+  return { balance: num(obj(data).balance, 0, 1, DEFAULT_TEXTURE_VOICE.balance) };
+}
+
 export function sanitizePadVoice(data: unknown): PadVoice {
   return { chord: oneOf(PAD_CHORDS, obj(data).chord, DEFAULT_PAD_VOICE.chord) };
 }
@@ -378,6 +394,8 @@ export interface InstrumentConfig {
   voice?: MelodyVoice;
   /** Noise instruments only. */
   noise?: NoiseVoice;
+  /** Texture instruments only. */
+  texture?: TextureVoice;
   /** Pad instruments only. */
   pad?: PadVoice;
 }
@@ -396,6 +414,7 @@ export function newInstrument(type: Layer, id: string, name = LAYER_LABELS[type]
     octave: 0,
     ...(type === "melody" ? { voice: DEFAULT_MELODY_VOICE } : {}),
     ...(type === "noise" ? { noise: DEFAULT_NOISE_VOICE } : {}),
+    ...(type === "texture" ? { texture: DEFAULT_TEXTURE_VOICE } : {}),
     ...(type === "pad" ? { pad: DEFAULT_PAD_VOICE } : {}),
   };
 }
@@ -458,6 +477,7 @@ export function sanitizeInstruments(data: unknown): InstrumentConfig[] {
       octave: Math.round(num(o.octave, OCTAVE_RANGE[0], OCTAVE_RANGE[1], 0)),
       ...(type === "melody" ? { voice: sanitizeMelodyVoice(o.voice) } : {}),
       ...(type === "noise" ? { noise: sanitizeNoiseVoice(o.noise) } : {}),
+      ...(type === "texture" ? { texture: sanitizeTextureVoice(o.texture) } : {}),
       ...(type === "pad" ? { pad: sanitizePadVoice(o.pad) } : {}),
     });
   }

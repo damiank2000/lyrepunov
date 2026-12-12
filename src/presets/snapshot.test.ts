@@ -169,6 +169,14 @@ describe("instrument lists (version 2)", () => {
     expect(sanitizeSnapshot({ v: 1 })!.instruments.some((i) => i.type === "noise")).toBe(false);
   });
 
+  it("give texture instruments an equal balance, and fix invalid ones", () => {
+    const [a, b, c] = load([{ type: "texture" }, { type: "texture", texture: { balance: 0.8 } }, { type: "texture", texture: { balance: 7 } }]);
+    expect(a.texture).toEqual({ balance: 0.5 });
+    expect(b.texture).toEqual({ balance: 0.8 });
+    expect(c.texture).toEqual({ balance: 1 });
+    expect(load([{ type: "bass", texture: { balance: 0.8 } }])[0].texture).toBeUndefined();
+  });
+
   it("give pad instruments a chord setting, and fix invalid ones", () => {
     const [a, b, c] = load([{ type: "pad" }, { type: "pad", pad: { chord: "Cluster" } }, { type: "pad", pad: { chord: "Ninth" } }]);
     expect(a.pad).toEqual({ chord: "Auto" });

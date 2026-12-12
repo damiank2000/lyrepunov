@@ -15,6 +15,7 @@ import {
   DEFAULT_MELODY_VOICE,
   DEFAULT_MIX,
   DEFAULT_NOISE_VOICE,
+  DEFAULT_TEXTURE_VOICE,
   DEFAULT_PAD_VOICE,
   NOISE_COLORS,
   PAD_CHORDS,
@@ -89,6 +90,8 @@ export function InstrumentSettings({ inst, structure, onRemove, canMoveUp, canMo
   const setVoice = (patch: Partial<MelodyVoice>) => onChange({ ...inst, voice: { ...melodyVoice, ...patch } });
   const isNoise = layer === "noise";
   const isPad = layer === "pad";
+  const isTexture = layer === "texture";
+  const texture = inst.texture ?? DEFAULT_TEXTURE_VOICE;
   const pad = inst.pad ?? DEFAULT_PAD_VOICE;
   const setPad = (patch: Partial<PadVoice>) => onChange({ ...inst, pad: { ...pad, ...patch } });
   const setEffects = (effects: EffectSlot[]) => set({ effects });
@@ -99,6 +102,7 @@ export function InstrumentSettings({ inst, structure, onRemove, canMoveUp, canMo
     (isMelody && !sameAs(melodyVoice, DEFAULT_MELODY_VOICE)) ||
     (isNoise && !sameAs(noise, DEFAULT_NOISE_VOICE)) ||
     (isPad && !sameAs(pad, DEFAULT_PAD_VOICE)) ||
+    (isTexture && !sameAs(texture, DEFAULT_TEXTURE_VOICE)) ||
     inst.structure !== 0 ||
     inst.timing !== 0 ||
     inst.octave !== 0;
@@ -111,6 +115,7 @@ export function InstrumentSettings({ inst, structure, onRemove, canMoveUp, canMo
       octave: 0,
       ...(isMelody ? { voice: DEFAULT_MELODY_VOICE } : {}),
       ...(isNoise ? { noise: DEFAULT_NOISE_VOICE } : {}),
+      ...(isTexture ? { texture: DEFAULT_TEXTURE_VOICE } : {}),
       ...(isPad ? { pad: DEFAULT_PAD_VOICE } : {}),
     });
   return (
@@ -177,6 +182,23 @@ export function InstrumentSettings({ inst, structure, onRemove, canMoveUp, canMo
               onChange={(chord) => setPad({ chord })}
             />
             <p className="hint">Follows the bass's chord (or the garden's, with no bass). A chord holds for at least a bar.</p>
+          </fieldset>
+        )}
+
+        {isTexture && (
+          <fieldset className="strip-group">
+            <legend>Texture</legend>
+            <Slider
+              label="Mix"
+              value={texture.balance}
+              min={0}
+              max={1}
+              step={0.01}
+              format={(v) => (Math.abs(v - 0.5) < 0.005 ? "Equal" : v < 0.5 ? `${Math.round((0.5 - v) * 200)}% less twinkle` : `${Math.round((v - 0.5) * 200)}% less drone`)}
+              ends={["Drone", "Twinkle"]}
+              hint="The balance between the low drone (with its wind) and the twinkling grains"
+              onChange={(balance) => onChange({ ...inst, texture: { balance } })}
+            />
           </fieldset>
         )}
 

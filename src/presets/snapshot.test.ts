@@ -12,7 +12,7 @@ const custom = {
   scale: "Dorian" as const,
   evolve: false,
   instruments: DEFAULT_SNAPSHOT.instruments.map((i) =>
-    i.type === "percussion" ? { ...i, name: "Drums", mix: { ...i.mix, pan: -0.4, effects: [{ type: "Bitcrusher" as const, amount: 0.8 }, { type: "Chorus" as const, amount: 0.3 }] } } : i,
+    i.type === "percussion" ? { ...i, name: "Drums", mix: { ...i.mix, pan: -0.4, effects: [{ type: "Bitcrusher" as const, amount: 0.8 }, { ...defaultEffect("Chorus"), amount: 0.3 }] } } : i,
   ),
 };
 
@@ -145,12 +145,12 @@ describe("instrument lists (version 2)", () => {
       { type: "melody", mix: { character: "Phaser", amount: 0.25 } },
       { type: "bass", mix: { character: "None", amount: 0.5 } },
     ]);
-    expect(old.mix.effects).toEqual([{ type: "Phaser", amount: 0.25 }]);
+    expect(old.mix.effects).toEqual([{ ...defaultEffect("Phaser"), amount: 0.25 }]);
     expect(plain.mix.effects).toEqual([]);
   });
 
   it("round-trip an effect chain unchanged, in order", () => {
-    const chain = [{ type: "Distortion", amount: 0.9 }, defaultEffect("Filter sweep"), { type: "Auto-pan", amount: 0.3, rate: "1/16 note", wave: "triangle" }, { type: "Chorus", amount: 0.6 }];
+    const chain = [{ type: "Distortion", amount: 0.9 }, defaultEffect("Filter sweep"), { type: "Auto-pan", amount: 0.3, rate: "1/16 note", wave: "triangle" }, { ...defaultEffect("Chorus"), amount: 0.6 }];
     const once = load([{ type: "bass", mix: { effects: chain } }]);
     expect(once[0].mix.effects).toEqual(chain);
     expect(load(JSON.parse(JSON.stringify(once)))).toEqual(once);

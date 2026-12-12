@@ -170,8 +170,10 @@ summarising what has changed: **Reset** is greyed out while nothing has.
   where there is one, and starts it at its defaults); each has **▲ ▼** to move
   it earlier or later and **✕** to remove it. Changing an effect's type resets
   its settings. The same effect may appear more than once. The types:
-  - **Chorus**, **Phaser**, **Distortion**, **Bitcrusher**: one **Amount**
-    (how wet; for distortion and bitcrusher, also how hard).
+  - **Chorus** and **Phaser**: **Mix** (dry to wet), **Rate** (0.05–10 Hz, a
+    free rate not tied to the tempo) and **Depth** (how far the sound is
+    modulated; for the phaser, how many octaves it sweeps, up to 6).
+  - **Distortion**, **Bitcrusher**: one **Amount** (how wet, and also how hard).
   - **Filter sweep**: a filter whose cutoff sweeps up and down with the tempo.
     **Filter** type and **Slope** (12 or 24 dB/oct), **Centre** (the middle of
     the sweep), **Resonance**, **Rate**, **Wave** and **Depth** (up to 3
@@ -710,6 +712,13 @@ master volume → limiter → soft clipper → speakers
     it was. Parameters: Echo (dry/wet), Repeat (feedback, held below 90% so it
     always decays) and Speed (the time in ms). Saved gardens load as before;
     a Delay's settings are checked on load and covered by tests.
+
+29. **Rate, Depth and Mix on Chorus and Phaser** — before, each had only a
+    wet amount, with the rate and depth fixed. The amount is now called Mix,
+    and Rate (Hz) and Depth are new. Gardens saved before load with the old
+    fixed values as their rate and depth (1.5 Hz and 0.7 for the chorus, 0.4 Hz
+    and 3 octaves for the phaser), so they sound as they did. Checked by
+    rendering offline in headless Edge. Not yet auditioned by ear.
 
 ## Known limitations
 

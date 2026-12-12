@@ -77,6 +77,14 @@ function applySlot({ node: effect, lfo }: ChainEntry, slot: EffectSlot, bpm: num
     effect.feedback.rampTo((slot.repeat ?? 0.4) * 0.9, 0.1);
     effect.delayTime.rampTo((slot.time ?? 300) / 1000, 0.1);
   }
+  if (effect instanceof Tone.Chorus) {
+    effect.frequency.rampTo(slot.frequency ?? 1.5, 0.1);
+    effect.depth = slot.depth ?? 0.7;
+  }
+  if (effect instanceof Tone.Phaser) {
+    effect.frequency.rampTo(slot.frequency ?? 0.4, 0.1);
+    effect.octaves = (slot.depth ?? 0.5) * 6; // 0.5 is the 3 octaves it always swept
+  }
   if (effect instanceof Tone.Distortion) effect.distortion = 0.15 + slot.amount * 0.85;
   if (effect instanceof Tone.BitCrusher) effect.bits.value = Math.round(8 - slot.amount * 5); // 8 bits down to 3
 }

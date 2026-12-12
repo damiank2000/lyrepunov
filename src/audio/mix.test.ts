@@ -64,7 +64,7 @@ describe("sanitizeMix", () => {
       resonance: 0,
       slope: 12,
       effects: [
-        { type: "Chorus", amount: 0.7 }, // the older single character and amount become a chain of one
+        { ...defaultEffect("Chorus"), amount: 0.7 }, // the older single character and amount become a chain of one
         { ...defaultEffect("Filter sweep"), amount: 0.8, rate: "1 bar", filterType: "highpass", cutoff: DEFAULT_MIX.melody.cutoff, resonance: 0.6, slope: 24 },
       ],
     });
@@ -73,7 +73,7 @@ describe("sanitizeMix", () => {
   });
 
   it("loads mixes saved with a single effect (character and amount) as a chain of one", () => {
-    expect(sanitizeMix({ bass: { character: "Phaser", amount: 0.2 } }).bass.effects).toEqual([{ type: "Phaser", amount: 0.2 }]);
+    expect(sanitizeMix({ bass: { character: "Phaser", amount: 0.2 } }).bass.effects).toEqual([{ ...defaultEffect("Phaser"), amount: 0.2 }]);
     expect(sanitizeMix({ bass: { character: "Distortion" } }).bass.effects).toEqual([{ type: "Distortion", amount: 0.5 }]);
     expect(sanitizeMix({ bass: { character: "None", amount: 0.9 } }).bass.effects).toEqual([]);
     expect(sanitizeMix({ bass: { character: "Flanger" } }).bass.effects).toEqual([]); // unknown: the default (none)
@@ -85,8 +85,8 @@ describe("sanitizeMix", () => {
     }).bass;
     expect(effects).toEqual([
       { type: "Distortion", amount: 1 },
-      { type: "Chorus", amount: 0.3 },
-      { type: "Phaser", amount: 0.5 }, // a missing amount gets the default
+      { ...defaultEffect("Chorus"), amount: 0.3 },
+      { ...defaultEffect("Phaser"), amount: 0.5 }, // a missing amount gets the default
     ]);
   });
 
@@ -99,7 +99,7 @@ describe("sanitizeMix", () => {
 
   it("prefers an effect chain over the older single effect, and an empty chain stays empty", () => {
     expect(sanitizeMix({ bass: { effects: [], character: "Chorus", amount: 1 } }).bass.effects).toEqual([]);
-    expect(sanitizeMix({ bass: { effects: [{ type: "Phaser", amount: 0.1 }], character: "Chorus" } }).bass.effects).toEqual([{ type: "Phaser", amount: 0.1 }]);
+    expect(sanitizeMix({ bass: { effects: [{ ...defaultEffect("Phaser"), amount: 0.1 }], character: "Chorus" } }).bass.effects).toEqual([{ ...defaultEffect("Phaser"), amount: 0.1 }]);
   });
 
   it("turns a strip's own filter sweep into a Filter sweep effect, leaving the filter open", () => {
@@ -108,7 +108,7 @@ describe("sanitizeMix", () => {
       melody: { cutoff: 0.3, lfoRate: "Off", lfoDepth: 0.9 }, // no sweep: the filter is untouched
     });
     expect(bass.effects).toEqual([
-      { type: "Phaser", amount: 0.2 },
+      { ...defaultEffect("Phaser"), amount: 0.2 },
       { type: "Filter sweep", amount: 0.25, rate: "½ note", wave: "sine", filterType: "bandpass", cutoff: 0.4, resonance: 0.5, slope: 24 },
     ]);
     expect([bass.filterType, bass.cutoff, bass.resonance, bass.slope]).toEqual(["lowpass", 1, 0, 12]);
@@ -143,6 +143,16 @@ describe("sanitizeMix", () => {
     expect(effects[2]).toEqual({ ...defaultEffect("Filter sweep"), amount: 0.4, wave: "triangle", cutoff: 1, resonance: 0 });
   });
 
+  it("keeps a chorus or phaser's rate, depth and mix, clamps invalid ones, and gives old ones the sound they had", () => {
+    const { effects } = sanitizeMix({
+      bass: { effects: [{ type: "Chorus", amount: 0.2, frequency: 3, depth: 0.1 }, { type: "Phaser", frequency: 99, depth: -1 }, { type: "Phaser", amount: 0.4 }] },
+    }).bass;
+    expect(effects[0]).toEqual({ type: "Chorus", amount: 0.2, frequency: 3, depth: 0.1 });
+    expect(effects[1]).toEqual({ ...defaultEffect("Phaser"), frequency: 10, depth: 0 });
+    expect(effects[2]).toMatchObject({ amount: 0.4, frequency: 0.4, depth: 0.5 }); // the old fixed 0.4 Hz and 3 octaves
+    expect(defaultEffect("Chorus")).toMatchObject({ frequency: 1.5, depth: 0.7 }); // the old fixed values
+  });
+
   it("keeps a Delay's echo, repeat and speed, and clamps invalid ones", () => {
     const { effects } = sanitizeMix({
       bass: { effects: [{ type: "Delay", amount: 0.8, repeat: 0.7, time: 450, rate: "1 bar" }, { type: "Delay", amount: 2, repeat: "x", time: 5 }, { type: "Delay", time: 99999 }] },
@@ -154,7 +164,7 @@ describe("sanitizeMix", () => {
 
   it("leaves LFO settings off the other effects", () => {
     const [fx] = sanitizeMix({ bass: { effects: [{ type: "Chorus", amount: 0.4, rate: "1 bar", wave: "sine", cutoff: 0.5 }] } }).bass.effects;
-    expect(fx).toEqual({ type: "Chorus", amount: 0.4 });
+    expect(fx).toEqual({ ...defaultEffect("Chorus"), amount: 0.4 });
   });
 
   it("has a default for every effect type, of the right kind", () => {

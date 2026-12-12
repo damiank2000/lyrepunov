@@ -16,6 +16,12 @@ export type EffectType = (typeof EFFECT_TYPES)[number];
 export const LFO_EFFECTS: readonly EffectType[] = ["Filter sweep", "Auto-pan", "Volume sweep"];
 export const isLfoEffect = (type: EffectType) => LFO_EFFECTS.includes(type);
 
+/** Chorus and phaser: a modulation effect with a free rate in Hz, a depth and a wet/dry mix. */
+export const MODULATION_EFFECTS: readonly EffectType[] = ["Chorus", "Phaser"];
+export const isModulationEffect = (type: EffectType) => MODULATION_EFFECTS.includes(type);
+/** The range of a modulation effect's rate, in Hz. */
+export const MOD_FREQUENCY_RANGE = [0.05, 10] as const;
+
 export const LFO_WAVES = ["sine", "triangle", "square"] as const;
 export type LfoWave = (typeof LFO_WAVES)[number];
 export const LFO_WAVE_LABELS: Record<LfoWave, string> = { sine: "Sine", triangle: "Triangle", square: "Square" };
@@ -40,6 +46,10 @@ export interface EffectSlot {
   cutoff?: number; // 0..1, the middle of the sweep, exponential 20 Hz .. 20 kHz
   resonance?: number; // 0..1
   slope?: Slope;
+  /** Chorus and phaser only: the rate of the modulation, in Hz. `amount` is their mix (wet/dry). */
+  frequency?: number;
+  /** Chorus and phaser only: how far it modulates, 0..1 (the phaser's is how many octaves it sweeps, up to 6). */
+  depth?: number;
   /** Delay only: how many repeats, 0..1 (a few quiet ones up to a long trail). `amount` is its echo, the wet mix. */
   repeat?: number;
   /** Delay only: the time between repeats, in milliseconds (its speed). */
@@ -78,6 +88,11 @@ export function defaultEffect(type: EffectType): EffectSlot {
       return { type, amount: 0.7, rate: "½ note", wave: "sine" };
     case "Volume sweep":
       return { type, amount: 0.5, rate: "⅛ note", wave: "sine" };
+    // These defaults are the sound chorus and phaser always had, so gardens saved without them are unchanged
+    case "Chorus":
+      return { type, amount: DEFAULT_EFFECT_AMOUNT, frequency: 1.5, depth: 0.7 };
+    case "Phaser":
+      return { type, amount: DEFAULT_EFFECT_AMOUNT, frequency: 0.4, depth: 0.5 };
     case "Delay":
       return { type, amount: 0.35, repeat: 0.4, time: 300 };
     default:
@@ -254,6 +269,11 @@ function sanitizeEffectSlot(item: unknown): EffectSlot | null {
   const type = o.type as EffectType;
   const d = defaultEffect(type);
   const slot: EffectSlot = { type, amount: num(o.amount, 0, 1, d.amount) };
+  if (isModulationEffect(type)) {
+    slot.frequency = num(o.frequency, MOD_FREQUENCY_RANGE[0], MOD_FREQUENCY_RANGE[1], d.frequency!);
+    slot.depth = num(o.depth, 0, 1, d.depth!);
+    return slot;
+  }
   if (type === "Delay") {
     slot.repeat = num(o.repeat, 0, 1, d.repeat!);
     slot.time = num(o.time, DELAY_TIME_RANGE[0], DELAY_TIME_RANGE[1], d.time!);

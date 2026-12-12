@@ -2,6 +2,8 @@ import {
   cutoffToFrequency,
   defaultEffect,
   DELAY_TIME_RANGE,
+  isModulationEffect,
+  MOD_FREQUENCY_RANGE,
   EFFECT_TYPES,
   isLfoEffect,
   LFO_EFFECT_RATES,
@@ -425,15 +427,30 @@ export function InstrumentSettings({ inst, structure, onRemove, canMoveUp, canMo
                     </div>
                   )}
                   <Slider
-                    label={isLfoEffect(fx.type) ? "Depth" : fx.type === "Delay" ? "Echo" : "Amount"}
+                    label={isLfoEffect(fx.type) ? "Depth" : fx.type === "Delay" ? "Echo" : isModulationEffect(fx.type) ? "Mix" : "Amount"}
                     value={fx.amount}
                     min={0}
                     max={1}
                     step={0.01}
                     format={pct}
-                    ends={fx.type === "Delay" ? ["Dry", "Wet"] : undefined}
+                    ends={fx.type === "Delay" || isModulationEffect(fx.type) ? ["Dry", "Wet"] : undefined}
                     onChange={(amount) => patchEffect(i, { amount })}
                   />
+                  {isModulationEffect(fx.type) && (
+                    <>
+                      {/* Rate is exponential: most of the useful range is slow */}
+                      <Slider
+                        label="Rate"
+                        value={Math.log(( fx.frequency ?? 1) / MOD_FREQUENCY_RANGE[0]) / Math.log(MOD_FREQUENCY_RANGE[1] / MOD_FREQUENCY_RANGE[0])}
+                        min={0}
+                        max={1}
+                        step={0.005}
+                        format={() => `${(fx.frequency ?? 1) < 1 ? (fx.frequency ?? 1).toFixed(2) : (fx.frequency ?? 1).toFixed(1)} Hz`}
+                        onChange={(p) => patchEffect(i, { frequency: Math.round(MOD_FREQUENCY_RANGE[0] * (MOD_FREQUENCY_RANGE[1] / MOD_FREQUENCY_RANGE[0]) ** p * 100) / 100 })}
+                      />
+                      <Slider label="Depth" value={fx.depth ?? 0.5} min={0} max={1} step={0.01} format={pct} onChange={(depth) => patchEffect(i, { depth })} />
+                    </>
+                  )}
                   {fx.type === "Delay" && (
                     <>
                       <Slider

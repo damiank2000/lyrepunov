@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { defaultEffect } from "../audio/mix";
 import { DEFAULT_SNAPSHOT, decodeSnapshot, encodeSnapshot, sanitizeSnapshot, shareUrl, snapshotFromHash } from "./snapshot";
 import { exportSaved, loadSaved, mergeSaved, parseExport, storeSaved, type SavedGarden } from "./storage";
 
@@ -149,7 +150,7 @@ describe("instrument lists (version 2)", () => {
   });
 
   it("round-trip an effect chain unchanged, in order", () => {
-    const chain = [{ type: "Distortion", amount: 0.9 }, { type: "Auto-filter", amount: 0.2 }, { type: "Chorus", amount: 0.6 }];
+    const chain = [{ type: "Distortion", amount: 0.9 }, defaultEffect("Filter sweep"), { type: "Auto-pan", amount: 0.3, rate: "1/16 note", wave: "triangle" }, { type: "Chorus", amount: 0.6 }];
     const once = load([{ type: "bass", mix: { effects: chain } }]);
     expect(once[0].mix.effects).toEqual(chain);
     expect(load(JSON.parse(JSON.stringify(once)))).toEqual(once);

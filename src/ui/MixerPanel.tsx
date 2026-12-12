@@ -1,7 +1,11 @@
 import {
   cutoffToFrequency,
-  DEFAULT_EFFECT_AMOUNT,
+  defaultEffect,
   EFFECT_TYPES,
+  isLfoEffect,
+  LFO_EFFECT_RATES,
+  LFO_WAVES,
+  LFO_WAVE_LABELS,
   MAX_EFFECTS,
   type EffectSlot,
   type EffectType,
@@ -19,7 +23,6 @@ import {
   FILTER_TYPES,
   LAYER_LABELS,
   MAX_NAME_LENGTH,
-  LFO_RATES,
   NEUTRAL_CUTOFF,
   OCTAVE_RANGE,
   SLOPES,
@@ -28,6 +31,7 @@ import {
   type FilterType,
   type InstrumentConfig,
   type LfoRate,
+  type LfoWave,
   type MelodyVoice,
   type Slope,
   type Waveform,
@@ -113,6 +117,7 @@ function Strip({ inst, structure, onRemove, canMoveUp, canMoveDown, onMove, onCh
   const pad = inst.pad ?? DEFAULT_PAD_VOICE;
   const setPad = (patch: Partial<PadVoice>) => onChange({ ...inst, pad: { ...pad, ...patch } });
   const setEffects = (effects: EffectSlot[]) => set({ effects });
+  const patchEffect = (i: number, patch: Partial<EffectSlot>) => setEffects(c.effects.map((e, j) => (j === i ? { ...e, ...patch } : e)));
   const changed =
     !sameAs(withoutVolume(c), withoutVolume(DEFAULT_MIX[layer])) ||
     !sameEffects(c.effects, DEFAULT_MIX[layer].effects) ||
@@ -149,7 +154,6 @@ function Strip({ inst, structure, onRemove, canMoveUp, canMoveDown, onMove, onCh
               {isMelody && (melodyVoice.attack !== 0 || melodyVoice.decay !== 0 || melodyVoice.sustain !== DEFAULT_MELODY_VOICE.sustain || melodyVoice.release !== 0) && (
                 <span className="strip-fx">Envelope</span>
               )}
-              {c.lfoRate !== "Off" && <span className="strip-fx">Sweep</span>}
               {c.effects.map((e, i) => (
                 <span key={i} className="strip-fx">
                   {e.type}
@@ -382,17 +386,7 @@ function Strip({ inst, structure, onRemove, canMoveUp, canMoveDown, onMove, onCh
                 ends={["Smooth", "Squelchy"]}
                 onChange={(resonance) => set({ resonance })}
               />
-              <div className="row even">
-                <Select
-                  label="Sweep"
-                  value={c.lfoRate}
-                  options={(Object.keys(LFO_RATES) as LfoRate[]).map((r) => ({ value: r, label: r }))}
-                  onChange={(lfoRate) => set({ lfoRate })}
-                />
-                {c.lfoRate !== "Off" && (
-                  <Slider label="Depth" value={c.lfoDepth} min={0} max={1} step={0.01} format={pct} onChange={(lfoDepth) => set({ lfoDepth })} />
-                )}
-              </div>
+              <p className="hint">For a sweeping filter, add a Filter sweep in Effects.</p>
             </fieldset>
 
             <fieldset className="strip-group">
@@ -405,7 +399,8 @@ function Strip({ inst, structure, onRemove, canMoveUp, canMoveDown, onMove, onCh
                       label={`Effect ${i + 1}`}
                       value={fx.type}
                       options={EFFECT_TYPES.map((t) => ({ value: t as EffectType, label: t }))}
-                      onChange={(type) => setEffects(c.effects.map((e, j) => (j === i ? { ...e, type } : e)))}
+                      // A new type starts from its own defaults: the settings of the old one may not apply
+                      onChange={(type) => setEffects(c.effects.map((e, j) => (j === i ? defaultEffect(type) : e)))}
                     />
                     <div className="effect-buttons">
                       <button
@@ -444,21 +439,67 @@ function Strip({ inst, structure, onRemove, canMoveUp, canMoveDown, onMove, onCh
                       </button>
                     </div>
                   </div>
+                  {fx.type === "Filter sweep" && (
+                    <>
+                      <div className="row even">
+                        <Select
+                          label="Filter"
+                          value={fx.filterType ?? "lowpass"}
+                          options={FILTER_TYPES.map((t) => ({ value: t, label: FILTER_LABELS[t] }))}
+                          // A sweep is centred on its cutoff, so each type starts from the middle of the range
+                          onChange={(filterType) => patchEffect(i, { filterType, cutoff: 0.5 })}
+                        />
+                        <Select
+                          label="Slope"
+                          value={fx.slope ?? 12}
+                          options={SLOPES.map((sl) => ({ value: sl as Slope, label: `${sl} dB/oct` }))}
+                          onChange={(slope) => patchEffect(i, { slope })}
+                        />
+                      </div>
+                      <Slider label="Centre" value={fx.cutoff ?? 0.5} min={0} max={1} step={0.005} format={formatHz} onChange={(cutoff) => patchEffect(i, { cutoff })} />
+                      <Slider
+                        label="Resonance"
+                        value={fx.resonance ?? 0.3}
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        format={pct}
+                        ends={["Smooth", "Squelchy"]}
+                        onChange={(resonance) => patchEffect(i, { resonance })}
+                      />
+                    </>
+                  )}
+                  {isLfoEffect(fx.type) && (
+                    <div className="row even">
+                      <Select
+                        label="Rate"
+                        value={fx.rate ?? "1 bar"}
+                        options={LFO_EFFECT_RATES.map((r) => ({ value: r as LfoRate, label: r }))}
+                        onChange={(rate) => patchEffect(i, { rate })}
+                      />
+                      <Select
+                        label="Wave"
+                        value={fx.wave ?? "sine"}
+                        options={LFO_WAVES.map((w) => ({ value: w as LfoWave, label: LFO_WAVE_LABELS[w] }))}
+                        onChange={(wave) => patchEffect(i, { wave })}
+                      />
+                    </div>
+                  )}
                   <Slider
-                    label="Amount"
+                    label={isLfoEffect(fx.type) ? "Depth" : "Amount"}
                     value={fx.amount}
                     min={0}
                     max={1}
                     step={0.01}
                     format={pct}
-                    onChange={(amount) => setEffects(c.effects.map((e, j) => (j === i ? { ...e, amount } : e)))}
+                    onChange={(amount) => patchEffect(i, { amount })}
                   />
                 </div>
               ))}
               <button
                 className="secondary"
                 disabled={c.effects.length >= MAX_EFFECTS}
-                onClick={() => setEffects([...c.effects, { type: EFFECT_TYPES.find((t) => !c.effects.some((e) => e.type === t)) ?? EFFECT_TYPES[0], amount: DEFAULT_EFFECT_AMOUNT }])}
+                onClick={() => setEffects([...c.effects, defaultEffect(EFFECT_TYPES.find((t) => !c.effects.some((e) => e.type === t)) ?? EFFECT_TYPES[0])])}
               >
                 {c.effects.length >= MAX_EFFECTS ? `Effects full (${MAX_EFFECTS})` : "+ Add effect"}
               </button>

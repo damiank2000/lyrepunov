@@ -46,7 +46,7 @@ key press, so nothing sounds until you do.
 | Control | What it does |
 | --- | --- |
 | **Chaos** (Predictable → Unstable) | Sets the kind of ground the wandering listener seeks: deep stable regions at 0%, strongly chaotic ones at 100% |
-| **Tempo** (40–180 BPM) | Speed of the sequencer, the bass and percussion grid, and filter sweeps |
+| **Tempo** (40–180 BPM) | Speed of the sequencer, the bass and percussion grid, and the filter sweep, auto-pan and volume sweep effects |
 | **Musical structure** (Free-form → Melodic) | Free-form is ambient: washy, sparse, loose timing, soft tones. Melodic is rhythmic: drier, stepwise melodies on chord tones, drums locked to the beat |
 | **Scale** and **Key** | Every pitched note is drawn from this scale |
 | **Volume** | Master level |
@@ -123,7 +123,7 @@ play can report late steps while everything starts up; it settles after that.
 
 Each instrument has a collapsible strip, starting with its **Name** and a
 **Remove** button. A collapsed strip shows badges for its
-active waveform, sweep or effect, and a dot if it differs from the default.
+active waveform and effects, and a dot if it differs from the default.
 
 - **Instrument** (every type): the **Name**, a **Structure** offset (-100% to
   +100%, added to the main Musical structure so this one instrument can be looser
@@ -146,16 +146,31 @@ active waveform, sweep or effect, and a dot if it differs from the default.
   to 100% (held at full level); its default, 30%, is what the melody always
   used, so 100% is about 10 dB louder. Release is capped at 3 s.
 - **Filter**: low-, high- or band-pass, 12 or 24 dB/oct, **Cutoff**,
-  **Resonance** (Smooth → Squelchy) and a **Sweep** synced to the tempo
-  (4 bars down to ⅛ notes) with a **Depth** of up to ±3 octaves.
-- **Effects**: a chain of up to **4** effects per instrument, each one of
-  chorus, phaser, distortion, bitcrusher or auto-filter, with its own
-  **Amount**. They run in order, top to bottom, before the filter, so order
+  **Resonance** (Smooth → Squelchy). (A sweeping filter is now an effect:
+  see Filter sweep below.)
+- **Effects**: a chain of up to **4** effects per instrument, each with its own
+  settings. They run in order, top to bottom, before the filter, so order
   matters (distortion then bitcrusher sounds different from the reverse). **+
   Add effect** adds one at the end (it picks a type not already in the chain,
-  where there is one); each has **▲ ▼** to move it earlier or later and **✕**
-  to remove it. The same effect may appear more than once. A collapsed strip
-  shows the chain as badges, in order.
+  where there is one, and starts it at its defaults); each has **▲ ▼** to move
+  it earlier or later and **✕** to remove it. Changing an effect's type resets
+  its settings. The same effect may appear more than once. A collapsed strip
+  shows the chain as badges, in order. The types:
+  - **Chorus**, **Phaser**, **Distortion**, **Bitcrusher**: one **Amount**
+    (how wet; for distortion and bitcrusher, also how hard).
+  - **Filter sweep**: a filter whose cutoff sweeps up and down with the tempo.
+    **Filter** type and **Slope** (12 or 24 dB/oct), **Centre** (the middle of
+    the sweep), **Resonance**, **Rate**, **Wave** and **Depth** (up to 3
+    octaves either side of the centre). At depth 0 it is a plain filter.
+  - **Auto-pan**: moves the sound between left and right. **Rate**, **Wave**
+    and **Depth** (0 stays central, 100% sweeps hard left to hard right).
+  - **Volume sweep**: an LFO (low-frequency oscillator) raises and lowers the
+    volume, like a tremolo. **Rate**, **Wave** and **Depth** (100% fades to
+    silence at the bottom of each cycle).
+
+  Rates for the three sweeps are note lengths at the garden's tempo, from 4
+  bars down to 1/32 note; the wave is sine, triangle or square. There is no free
+  (Hz) rate.
 - **Level**: pan, and **sends** to a shared reverb and a shared delay. (Each
   layer's volume is its fader in the layer rows above.)
 
@@ -235,7 +250,7 @@ candidate is off-screen it turns around.
 
 ```
 each layer's instruments
-  → strip: up to 4 effects  → filter (+ tempo-synced sweep) → pan → fader → mute ─┬→ master
+  → strip: up to 4 effects  → filter (low/high/band-pass)  → pan → fader → mute ─┬→ master
                                                                                    ├→ reverb send ┐
                                                                                    └→ delay send ─┤
 shared reverb (→ damping filter → level) / delay (delay also feeds the reverb) ────────→ master ┘
@@ -272,7 +287,27 @@ master volume → limiter → soft clipper → speakers
   button, rather than a second one inside the mixer strip.
 - **Filter sweeps move the filter's detune in cents**, so they sweep evenly in
   pitch rather than spending most of their time at high frequencies, and their
-  rate is computed from the tempo so they stay in time.
+  rate is computed from the tempo so they stay in time. That is why Filter
+  sweep is its own filter and LFO rather than Tone's `AutoFilter`, which sweeps
+  linearly in Hz and so sounds different.
+- **The strip's own sweep became the Filter sweep effect.** Gardens saved with a
+  Sweep on a strip's filter load with a Filter sweep at the end of the chain that
+  takes over the filter's type, slope, cutoff, resonance, rate and depth, and the
+  strip's own filter left wide open, so they sound as before (checked: an offline
+  render of a migrated strip differs from the old design built by hand by 0.4%,
+  against 74% from a static filter). A sweep with depth 0 did nothing, so it
+  isn't migrated and the filter stays as it was. The old **Auto-filter** effect
+  (a fixed, free-running sweep in Hz) loads as a Filter sweep at about the same
+  speed and range (two bars, an 800 Hz centre, ±2 octaves), which is close but
+  not identical, and a dry one (amount 0) is dropped.
+- **Auto-pan keeps the stereo image through the strip's pan.** Tone's pan
+  control sums a stereo signal to mono first, which silenced the auto-pan
+  completely (left and right came out identical in testing). While an Auto-pan
+  is in the chain, the strip's pan keeps stereo; without one it is left alone,
+  so existing sounds don't change. Centre level matches a dry strip, and the
+  extremes are about 3 dB louder, as hard-panning is.
+- **The LFO rates run down to 1/32 note** (two shorter than before), because a
+  tremolo or auto-pan wants to be faster than the filter sweep ever was.
 - **The melody voice has a filter per note** (each voice is a filtered synth),
   which is what makes the per-note filter envelope possible. Brighter waveforms
   are level-matched to the default so switching doesn't jump in volume.
@@ -597,6 +632,18 @@ master volume → limiter → soft clipper → speakers
     new one. Also fixed a flaky test: the load-meter test imports the audio
     library, which could take over the default 5 s on a busy machine and fail
     the run; it now allows 30 s. Not yet auditioned by ear.
+25. **Three new effects: Filter sweep, Auto-pan and Volume sweep** — the
+    strip's tempo-synced filter sweep moved out of the Filter section and
+    became the **Filter sweep** effect, with its own filter, so it works
+    whatever the strip's filter is doing (before, it did nothing audible unless
+    the filter's cutoff was lowered first). **Auto-pan** and **Volume sweep**
+    are new. Old gardens' sweeps and the old Auto-filter effect load as Filter
+    sweeps (see Design decisions). Found and fixed while testing: the strip's
+    pan summed stereo to mono, which cancelled an auto-pan. Checked by
+    rendering offline in headless Edge: auto-pan swings left and right in
+    opposite directions; volume sweep rises and falls with the beat and depth
+    0 is flat; effects added or removed after building render the same as a
+    chain built directly. Not yet auditioned by ear.
 
 ## Known limitations
 
@@ -631,6 +678,10 @@ master volume → limiter → soft clipper → speakers
 - **Texture octave collapses at the top.** The grains are already high, so with
   the octave raised the notes that would pass the highest pitch worth playing
   (MIDI 108) are folded back down, and some share a pitch.
+- **The LFO effects run at the tempo's note lengths only.** There is no free
+  (Hz) rate, and their cycles aren't phase-locked to the beat: each starts when
+  the effect is created, so a tremolo's peaks don't necessarily land on the
+  beat.
 - **Effect chains cost CPU, and aren't measured on a phone.** Each effect is a
   live audio node, so a garden with many long chains is heavier. Use **Measure
   audio load** after adding them. Reordering or changing the type of an effect
@@ -679,7 +730,7 @@ src/
                        shared base that owns the mixer strip, Structure offset and timing, and the
                        interface between them and the garden
     loadMeter.ts       Times an offline render of the current garden to report its CPU cost
-    channel.ts         One mixer strip: effect, filter and sweep, pan, fader, sends
+    channel.ts         One mixer strip: effect chain, filter, pan, fader, sends
     mix.ts             Instrument list, mixer and melody-voice settings, defaults, validation
     scales.ts          Scales and note mapping
     chords.ts          How the pad's chords are built and voiced from a root degree

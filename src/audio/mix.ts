@@ -9,13 +9,37 @@ export const LEGACY_LAYERS: LegacyLayer[] = ["bass", "melody", "percussion", "te
 /** What each type is called by default. */
 export const LAYER_LABELS: Record<Layer, string> = { bass: "Bass", melody: "Melody", percussion: "Percussion", texture: "Texture", noise: "Noise", pad: "Pad" };
 
-export const EFFECT_TYPES = ["Chorus", "Phaser", "Distortion", "Bitcrusher", "Auto-filter"] as const;
+export const EFFECT_TYPES = ["Chorus", "Phaser", "Distortion", "Bitcrusher", "Filter sweep", "Auto-pan", "Volume sweep"] as const;
 export type EffectType = (typeof EFFECT_TYPES)[number];
+
+/** The effects driven by an LFO (a low-frequency oscillator) whose rate follows the tempo. */
+export const LFO_EFFECTS: readonly EffectType[] = ["Filter sweep", "Auto-pan", "Volume sweep"];
+export const isLfoEffect = (type: EffectType) => LFO_EFFECTS.includes(type);
+
+export const LFO_WAVES = ["sine", "triangle", "square"] as const;
+export type LfoWave = (typeof LFO_WAVES)[number];
+export const LFO_WAVE_LABELS: Record<LfoWave, string> = { sine: "Sine", triangle: "Triangle", square: "Square" };
+
+/** How far a full-depth filter sweep reaches either side of its cutoff. */
+export const LFO_MAX_OCTAVES = 3;
 
 /** One effect in an instrument's chain. */
 export interface EffectSlot {
   type: EffectType;
-  amount: number; // 0..1, how strongly it is applied (0 is dry)
+  /**
+   * 0..1. How strongly the effect is applied (0 is dry). For the LFO effects (filter sweep, auto-pan,
+   * volume sweep) it is the depth of the sweep instead, and the effect is otherwise fully on.
+   */
+  amount: number;
+  /** LFO effects only: how fast it cycles, as a note length at the garden's tempo. Never "Off". */
+  rate?: LfoRate;
+  /** LFO effects only: the shape of the sweep. */
+  wave?: LfoWave;
+  /** Filter sweep only: the filter that sweeps. */
+  filterType?: FilterType;
+  cutoff?: number; // 0..1, the middle of the sweep, exponential 20 Hz .. 20 kHz
+  resonance?: number; // 0..1
+  slope?: Slope;
 }
 
 /** The most effects one instrument's chain holds. Each is a live audio node, so this is modest. */
@@ -28,9 +52,29 @@ export type FilterType = (typeof FILTER_TYPES)[number];
 export const SLOPES = [12, 24] as const;
 export type Slope = (typeof SLOPES)[number];
 
-/** Filter sweep rates, as beats per cycle, so the sweep follows the tempo. */
-export const LFO_RATES = { Off: 0, "4 bars": 16, "2 bars": 8, "1 bar": 4, "½ note": 2, "¼ note": 1, "⅛ note": 0.5 } as const;
+/**
+ * LFO rates, as beats per cycle, so a sweep follows the tempo. "Off" is only used by gardens saved
+ * when the filter's own sweep was a separate control; the LFO effects never use it.
+ */
+export const LFO_RATES = { Off: 0, "4 bars": 16, "2 bars": 8, "1 bar": 4, "½ note": 2, "¼ note": 1, "⅛ note": 0.5, "1/16 note": 0.25, "1/32 note": 0.125 } as const;
 export type LfoRate = keyof typeof LFO_RATES;
+/** The rates an LFO effect can run at. */
+export const LFO_EFFECT_RATES = (Object.keys(LFO_RATES) as LfoRate[]).filter((r) => r !== "Off");
+const isRate = (v: unknown): v is LfoRate => typeof v === "string" && Object.prototype.hasOwnProperty.call(LFO_RATES, v);
+
+/** A new effect of `type` with its default settings. */
+export function defaultEffect(type: EffectType): EffectSlot {
+  switch (type) {
+    case "Filter sweep":
+      return { type, amount: 0.5, rate: "1 bar", wave: "sine", filterType: "lowpass", cutoff: 0.5, resonance: 0.3, slope: 12 };
+    case "Auto-pan":
+      return { type, amount: 0.7, rate: "½ note", wave: "sine" };
+    case "Volume sweep":
+      return { type, amount: 0.5, rate: "⅛ note", wave: "sine" };
+    default:
+      return { type, amount: DEFAULT_EFFECT_AMOUNT };
+  }
+}
 
 export interface ChannelMix {
   volume: number; // dB, relative to the level Structure sets; VOLUME_OFF is silent
@@ -41,8 +85,6 @@ export interface ChannelMix {
   cutoff: number; // 0..1, exponential 20 Hz .. 20 kHz
   resonance: number; // 0..1
   slope: Slope; // dB per octave
-  lfoRate: LfoRate;
-  lfoDepth: number; // 0..1, up to ±3 octaves
   /** The effect chain, in signal order (the first effect hears the instrument first). Empty is dry. */
   effects: EffectSlot[];
 }
@@ -69,7 +111,6 @@ export interface MelodyVoice {
 export const VOLUME_RANGE = [-40, 6] as const;
 /** The fader's bottom position. It means silent, not just quiet. */
 export const VOLUME_OFF = VOLUME_RANGE[0];
-export const LFO_MAX_CENTS = 3600; // ±3 octaves at full depth
 
 const flat: ChannelMix = {
   volume: 0,
@@ -80,8 +121,6 @@ const flat: ChannelMix = {
   cutoff: 1,
   resonance: 0,
   slope: 12,
-  lfoRate: "Off",
-  lfoDepth: 0.5,
   effects: [],
 };
 
@@ -182,24 +221,46 @@ export function sanitizeEffects(c: Record<string, unknown>, fallback: EffectSlot
   if (Array.isArray(c.effects)) {
     const out: EffectSlot[] = [];
     for (const item of c.effects) {
-      const o = obj(item);
-      if (!EFFECT_TYPES.includes(o.type as EffectType)) continue;
-      out.push({ type: o.type as EffectType, amount: num(o.amount, 0, 1, DEFAULT_EFFECT_AMOUNT) });
+      const slot = sanitizeEffectSlot(item);
+      if (slot) out.push(slot);
       if (out.length === MAX_EFFECTS) break;
     }
     return out;
   }
-  if (EFFECT_TYPES.includes(c.character as EffectType)) {
-    return [{ type: c.character as EffectType, amount: num(c.amount, 0, 1, DEFAULT_EFFECT_AMOUNT) }];
-  }
   if (c.character === "None") return [];
-  return fallback;
+  const slot = sanitizeEffectSlot({ type: c.character, amount: c.amount });
+  return slot ? [slot] : fallback;
+}
+
+/** Validates one untrusted effect; null for anything that isn't one. Fields that don't apply to its type are left off. */
+function sanitizeEffectSlot(item: unknown): EffectSlot | null {
+  const o = obj(item);
+  if (o.type === "Auto-filter") {
+    // Auto-filter (a fixed, free-running sweep) became Filter sweep. This is its old sound, as near as it goes:
+    // about 0.3 Hz (two bars at 120 bpm), a low-pass swept around 800 Hz by two octaves each way. Amount was its wet mix.
+    if (!(num(o.amount, 0, 1, DEFAULT_EFFECT_AMOUNT) > 0)) return null;
+    return { ...defaultEffect("Filter sweep"), amount: 0.67, rate: "2 bars", cutoff: 0.53, resonance: 0.1 };
+  }
+  if (!EFFECT_TYPES.includes(o.type as EffectType)) return null;
+  const type = o.type as EffectType;
+  const d = defaultEffect(type);
+  const slot: EffectSlot = { type, amount: num(o.amount, 0, 1, d.amount) };
+  if (!isLfoEffect(type)) return slot;
+  slot.rate = isRate(o.rate) && o.rate !== "Off" ? o.rate : d.rate;
+  slot.wave = oneOf(LFO_WAVES, o.wave, d.wave!);
+  if (type === "Filter sweep") {
+    slot.filterType = oneOf(FILTER_TYPES, o.filterType, d.filterType!);
+    slot.cutoff = num(o.cutoff, 0, 1, d.cutoff!);
+    slot.resonance = num(o.resonance, 0, 1, d.resonance!);
+    slot.slope = oneOf(SLOPES, o.slope, d.slope!);
+  }
+  return slot;
 }
 
 /** Validates one untrusted channel's mix; anything missing or invalid falls back to `d`. */
 export function sanitizeChannelMix(data: unknown, d: ChannelMix): ChannelMix {
   const c = obj(data);
-  return {
+  const mix: ChannelMix = {
     volume: num(c.volume, VOLUME_RANGE[0], VOLUME_RANGE[1], d.volume),
     pan: num(c.pan, -1, 1, d.pan),
     reverb: num(c.reverb, 0, 1, d.reverb),
@@ -209,10 +270,22 @@ export function sanitizeChannelMix(data: unknown, d: ChannelMix): ChannelMix {
     cutoff: num(c.cutoff ?? c.tone, 0, 1, d.cutoff),
     resonance: num(c.resonance, 0, 1, d.resonance),
     slope: oneOf(SLOPES, c.slope, d.slope),
-    lfoRate: typeof c.lfoRate === "string" && c.lfoRate in LFO_RATES ? (c.lfoRate as LfoRate) : d.lfoRate,
-    lfoDepth: num(c.lfoDepth, 0, 1, d.lfoDepth),
     effects: sanitizeEffects(c, d.effects),
   };
+  // Before it was an effect, a strip's filter had its own tempo-synced sweep. Such a garden gets a Filter sweep
+  // at the end of the chain that takes over the filter's settings, and the strip's own filter is left wide open,
+  // so it sounds as it did. (If the chain is somehow already full, the sweep is dropped and the filter kept.)
+  if (isRate(c.lfoRate) && c.lfoRate !== "Off" && mix.effects.length < MAX_EFFECTS) {
+    const depth = num(c.lfoDepth, 0, 1, 0.5);
+    if (depth > 0) {
+      mix.effects = [
+        ...mix.effects,
+        { ...defaultEffect("Filter sweep"), amount: depth, rate: c.lfoRate, filterType: mix.filterType, cutoff: mix.cutoff, resonance: mix.resonance, slope: mix.slope },
+      ];
+      Object.assign(mix, { filterType: "lowpass", cutoff: NEUTRAL_CUTOFF.lowpass, resonance: 0, slope: 12 });
+    }
+  }
+  return mix;
 }
 
 /** The four-channel mix saved before instruments were a list. Only used to migrate old gardens. */

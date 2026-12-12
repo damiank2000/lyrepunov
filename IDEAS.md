@@ -8,24 +8,10 @@ sessions), **L** (a project).
 ## Todo
 
 Things decided on, as opposed to ideas that might happen. Roughly in the order
-that makes sense to build them. (Multiple effects per instrument is done: see
-the README's Project history. The effect chain it added is what the next three
-build on.)
+that makes sense to build them. (Done, so removed: several effects per
+instrument, the filter sweep as an effect, auto-pan and the volume sweep. See
+the README's Project history.)
 
-- **Move the auto-sweeping filter into the effects (S–M).** The tempo-synced
-  filter sweep is a separate part of the strip and the "auto-filter" is a
-  different effect. Make the sweep a normal effect in the chain, so it can be
-  added, removed, ordered and used alongside others. Older gardens that used
-  the sweep must still sound the same, and the old auto-filter effect should
-  load as this one.
-- **New auto-pan effect (S).** Moves the instrument left and right with an LFO
-  (low-frequency oscillator), with rate (tempo-synced or free), depth and
-  waveform. Needs a MIDI-export check: panning isn't in the notes, so nothing
-  should change there.
-- **New LFO-driven volume sweep effect (S).** A tremolo-style effect where an
-  LFO moves the volume, with rate (tempo-synced or free), depth and waveform.
-  Sits in the chain like the others. Decide how it relates to the fader and the
-  mute stage (it should sit before them so Off still means silent).
 - **Collapsible settings sections, or sections behind buttons (S–M).** The
   control panel is long. Let each section (Fractal, Music, Reverb, Mixer,
   Recording, Saved gardens, Diagnostics) fold away, or open from a button.
@@ -38,6 +24,10 @@ and **Project layout** if files are added.
 
 ## Music
 
+- **Free-rate and beat-locked LFO effects (S–M).** Filter sweep, auto-pan and
+  volume sweep run at note lengths at the tempo, but start wherever they were
+  created, so peaks don't land on the beat. Lock the phase to the transport,
+  and offer a free (Hz) rate for slow drifts and fast tremolo.
 - **Song sections / arrangement (M).** Let the garden move through scenes
   (intro, build, drop, outro) by automating which instruments are active and the
   Structure and Chaos values over a set number of bars, so a take has a shape.

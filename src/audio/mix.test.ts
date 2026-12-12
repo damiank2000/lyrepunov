@@ -19,6 +19,9 @@ import {
   DEFAULT_INSTRUMENTS,
   MAX_INSTRUMENTS,
   MAX_EFFECTS,
+  EFFECT_TYPES,
+  defaultEffect,
+  isLfoEffect,
 } from "./mix";
 
 // Gardens saved before instruments were a list had these four layers only
@@ -54,15 +57,18 @@ describe("sanitizeMix", () => {
       pan: -0.5,
       reverb: 0.9,
       delay: 1,
-      filterType: "highpass",
-      cutoff: DEFAULT_MIX.melody.cutoff,
-      resonance: 0.6,
-      slope: 24,
-      lfoRate: "1 bar",
-      lfoDepth: 0.8,
-      effects: [{ type: "Chorus", amount: 0.7 }], // the older single character and amount become a chain of one
+      // The strip had a filter sweep, which is now an effect that takes over the filter's settings
+      // (the cutoff "x" was invalid, so the default, wide open); the strip's own filter is left open
+      filterType: "lowpass",
+      cutoff: 1,
+      resonance: 0,
+      slope: 12,
+      effects: [
+        { type: "Chorus", amount: 0.7 }, // the older single character and amount become a chain of one
+        { ...defaultEffect("Filter sweep"), amount: 0.8, rate: "1 bar", filterType: "highpass", cutoff: DEFAULT_MIX.melody.cutoff, resonance: 0.6, slope: 24 },
+      ],
     });
-    expect(mix.percussion).toMatchObject({ volume: -40, effects: [], filterType: "lowpass", slope: 12, lfoRate: "Off" });
+    expect(mix.percussion).toMatchObject({ volume: -40, effects: [], filterType: "lowpass", slope: 12 });
     expect(mix.bass).toEqual(DEFAULT_MIX.bass);
   });
 
@@ -94,6 +100,61 @@ describe("sanitizeMix", () => {
   it("prefers an effect chain over the older single effect, and an empty chain stays empty", () => {
     expect(sanitizeMix({ bass: { effects: [], character: "Chorus", amount: 1 } }).bass.effects).toEqual([]);
     expect(sanitizeMix({ bass: { effects: [{ type: "Phaser", amount: 0.1 }], character: "Chorus" } }).bass.effects).toEqual([{ type: "Phaser", amount: 0.1 }]);
+  });
+
+  it("turns a strip's own filter sweep into a Filter sweep effect, leaving the filter open", () => {
+    const { bass, melody } = sanitizeMix({
+      bass: { filterType: "bandpass", cutoff: 0.4, resonance: 0.5, slope: 24, lfoRate: "½ note", lfoDepth: 0.25, effects: [{ type: "Phaser", amount: 0.2 }] },
+      melody: { cutoff: 0.3, lfoRate: "Off", lfoDepth: 0.9 }, // no sweep: the filter is untouched
+    });
+    expect(bass.effects).toEqual([
+      { type: "Phaser", amount: 0.2 },
+      { type: "Filter sweep", amount: 0.25, rate: "½ note", wave: "sine", filterType: "bandpass", cutoff: 0.4, resonance: 0.5, slope: 24 },
+    ]);
+    expect([bass.filterType, bass.cutoff, bass.resonance, bass.slope]).toEqual(["lowpass", 1, 0, 12]);
+    expect(melody.effects).toEqual([]);
+    expect(melody.cutoff).toBe(0.3);
+    // a sweep of no depth did nothing, so the filter stays as it was
+    expect(sanitizeMix({ bass: { cutoff: 0.3, lfoRate: "1 bar", lfoDepth: 0 } }).bass).toMatchObject({ cutoff: 0.3, effects: [] });
+    // saving what was loaded and loading it again changes nothing
+    const again = sanitizeMix(JSON.parse(JSON.stringify({ bass })));
+    expect(again.bass).toEqual(bass);
+  });
+
+  it("loads the old Auto-filter effect as a Filter sweep, and drops it when it was dry", () => {
+    const [fx] = sanitizeMix({ bass: { character: "Auto-filter", amount: 0.6 } }).bass.effects;
+    expect(fx).toMatchObject({ type: "Filter sweep", rate: "2 bars", filterType: "lowpass", wave: "sine" });
+    expect(sanitizeMix({ bass: { effects: [{ type: "Auto-filter", amount: 1 }] } }).bass.effects[0].type).toBe("Filter sweep");
+    expect(sanitizeMix({ bass: { character: "Auto-filter", amount: 0 } }).bass.effects).toEqual([]);
+  });
+
+  it("keeps the settings of the LFO effects, and fixes invalid ones", () => {
+    const { effects } = sanitizeMix({
+      bass: {
+        effects: [
+          { type: "Auto-pan", amount: 0.9, rate: "¼ note", wave: "square" },
+          { type: "Volume sweep", amount: 3, rate: "Off", wave: "zigzag" },
+          { type: "Filter sweep", amount: 0.4, rate: "toString", wave: "triangle", filterType: "notch", cutoff: 9, resonance: -1, slope: 48 },
+        ],
+      },
+    }).bass;
+    expect(effects[0]).toEqual({ type: "Auto-pan", amount: 0.9, rate: "¼ note", wave: "square" });
+    expect(effects[1]).toEqual({ ...defaultEffect("Volume sweep"), amount: 1 }); // "Off" and a bad wave fall back to the defaults
+    expect(effects[2]).toEqual({ ...defaultEffect("Filter sweep"), amount: 0.4, wave: "triangle", cutoff: 1, resonance: 0 });
+  });
+
+  it("leaves LFO settings off the other effects", () => {
+    const [fx] = sanitizeMix({ bass: { effects: [{ type: "Chorus", amount: 0.4, rate: "1 bar", wave: "sine", cutoff: 0.5 }] } }).bass.effects;
+    expect(fx).toEqual({ type: "Chorus", amount: 0.4 });
+  });
+
+  it("has a default for every effect type, of the right kind", () => {
+    for (const type of EFFECT_TYPES) {
+      const d = defaultEffect(type);
+      expect(d.type).toBe(type);
+      expect(Boolean(d.rate)).toBe(isLfoEffect(type));
+      expect(Object.keys(sanitizeMix({ bass: { effects: [d] } }).bass.effects[0])).toEqual(Object.keys(d)); // already valid
+    }
   });
 
   it("gives every default strip an empty chain", () => {

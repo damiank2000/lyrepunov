@@ -177,6 +177,13 @@ describe("instrument lists (version 2)", () => {
     expect(load([{ type: "bass", texture: { balance: 0.8 } }])[0].texture).toBeUndefined();
   });
 
+  it("give arpeggiators their settings, and fix invalid ones", () => {
+    const [a, b] = load([{ type: "arpeggiator" }, { type: "arpeggiator", arp: { pattern: "Random", rate: "¼ note", span: 1 } }]);
+    expect(a.arp).toEqual({ pattern: "Auto", rate: "Auto", span: 2 });
+    expect(b.arp).toEqual({ pattern: "Random", rate: "¼ note", span: 1 });
+    expect(load([{ type: "bass", arp: { span: 3 } }])[0].arp).toBeUndefined();
+  });
+
   it("give pad instruments a chord setting, and fix invalid ones", () => {
     const [a, b, c] = load([{ type: "pad" }, { type: "pad", pad: { chord: "Cluster" } }, { type: "pad", pad: { chord: "Ninth" } }]);
     expect(a.pad).toEqual({ chord: "Auto" });

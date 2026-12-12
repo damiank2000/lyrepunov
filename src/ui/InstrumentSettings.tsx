@@ -15,6 +15,13 @@ import {
   DEFAULT_MELODY_VOICE,
   DEFAULT_MIX,
   DEFAULT_NOISE_VOICE,
+  DEFAULT_ARP_VOICE,
+  ARP_PATTERNS,
+  ARP_RATES,
+  ARP_SPAN_RANGE,
+  type ArpPattern,
+  type ArpRate,
+  type ArpVoice,
   DEFAULT_TEXTURE_VOICE,
   DEFAULT_PAD_VOICE,
   NOISE_COLORS,
@@ -90,6 +97,9 @@ export function InstrumentSettings({ inst, structure, onRemove, canMoveUp, canMo
   const setVoice = (patch: Partial<MelodyVoice>) => onChange({ ...inst, voice: { ...melodyVoice, ...patch } });
   const isNoise = layer === "noise";
   const isPad = layer === "pad";
+  const isArp = layer === "arpeggiator";
+  const arp = inst.arp ?? DEFAULT_ARP_VOICE;
+  const setArp = (patch: Partial<ArpVoice>) => onChange({ ...inst, arp: { ...arp, ...patch } });
   const isTexture = layer === "texture";
   const texture = inst.texture ?? DEFAULT_TEXTURE_VOICE;
   const pad = inst.pad ?? DEFAULT_PAD_VOICE;
@@ -102,6 +112,7 @@ export function InstrumentSettings({ inst, structure, onRemove, canMoveUp, canMo
     (isMelody && !sameAs(melodyVoice, DEFAULT_MELODY_VOICE)) ||
     (isNoise && !sameAs(noise, DEFAULT_NOISE_VOICE)) ||
     (isPad && !sameAs(pad, DEFAULT_PAD_VOICE)) ||
+    (isArp && !sameAs(arp, DEFAULT_ARP_VOICE)) ||
     (isTexture && !sameAs(texture, DEFAULT_TEXTURE_VOICE)) ||
     inst.structure !== 0 ||
     inst.timing !== 0 ||
@@ -117,6 +128,7 @@ export function InstrumentSettings({ inst, structure, onRemove, canMoveUp, canMo
       ...(isNoise ? { noise: DEFAULT_NOISE_VOICE } : {}),
       ...(isTexture ? { texture: DEFAULT_TEXTURE_VOICE } : {}),
       ...(isPad ? { pad: DEFAULT_PAD_VOICE } : {}),
+      ...(isArp ? { arp: DEFAULT_ARP_VOICE } : {}),
     });
   return (
           <div className="strip-body">
@@ -154,7 +166,7 @@ export function InstrumentSettings({ inst, structure, onRemove, canMoveUp, canMo
             hint="Shifts every note by up to half a sixteenth"
             onChange={(timing) => onChange({ ...inst, timing })}
           />
-          {(layer === "bass" || layer === "texture" || layer === "pad") && (
+          {(layer === "bass" || layer === "texture" || layer === "pad" || layer === "arpeggiator") && (
             <Slider
               label="Octave"
               value={inst.octave}
@@ -182,6 +194,35 @@ export function InstrumentSettings({ inst, structure, onRemove, canMoveUp, canMo
               onChange={(chord) => setPad({ chord })}
             />
             <p className="hint">Follows the bass's chord (or the garden's, with no bass). A chord holds for at least a bar.</p>
+          </fieldset>
+        )}
+
+        {isArp && (
+          <fieldset className="strip-group">
+            <legend>Arpeggiator</legend>
+            <Select
+              label="Pattern"
+              value={arp.pattern}
+              options={ARP_PATTERNS.map((p) => ({ value: p as ArpPattern, label: p === "Auto" ? "Auto (the orbit chooses each bar)" : p }))}
+              onChange={(pattern) => setArp({ pattern })}
+            />
+            <Select
+              label="Rate"
+              value={arp.rate}
+              options={ARP_RATES.map((r) => ({ value: r as ArpRate, label: r === "Auto" ? "Auto (the orbit chooses each bar)" : r }))}
+              onChange={(rate) => setArp({ rate })}
+            />
+            <Slider
+              label="Range"
+              value={arp.span}
+              min={ARP_SPAN_RANGE[0]}
+              max={ARP_SPAN_RANGE[1]}
+              step={1}
+              format={(v) => `${v} octave${v === 1 ? "" : "s"}`}
+              ends={["Narrow", "Wide"]}
+              hint="How many octaves the pattern climbs through"
+              onChange={(span) => setArp({ span })}
+            />
           </fieldset>
         )}
 

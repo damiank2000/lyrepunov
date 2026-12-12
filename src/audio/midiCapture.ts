@@ -10,8 +10,9 @@ const PROGRAMS: Record<Part, number | undefined> = {
   drone: 89, // Pad 2 (warm)
   grains: 98, // FX 3 (crystal)
   pad: 88, // Pad 1 (new age)
+  arp: 81, // Lead 2 (sawtooth)
 };
-const PART_NAMES: Record<Part, string> = { bass: "", melody: "", drums: "", drone: " drone", grains: " grains", pad: "" };
+const PART_NAMES: Record<Part, string> = { bass: "", melody: "", drums: "", drone: " drone", grains: " grains", pad: "", arp: "" };
 const DRUM_CHANNEL = 9;
 const PITCHED_CHANNELS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
 

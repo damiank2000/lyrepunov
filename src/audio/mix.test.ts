@@ -25,10 +25,12 @@ import {
   sanitizeTextureVoice,
   textureLevels,
   DEFAULT_TEXTURE_VOICE,
+  sanitizeArpVoice,
+  DEFAULT_ARP_VOICE,
 } from "./mix";
 
 // Gardens saved before instruments were a list had these four layers only
-const { noise: _noise, pad: _pad, ...LEGACY_DEFAULT_MIX } = DEFAULT_MIX;
+const { noise: _noise, pad: _pad, arpeggiator: _arp, ...LEGACY_DEFAULT_MIX } = DEFAULT_MIX;
 
 describe("sanitizeMix", () => {
   it("returns the default mix for missing or junk data", () => {
@@ -187,6 +189,16 @@ describe("sanitizeMix", () => {
     const mix = sanitizeMix({ texture: { tone: 0.3 } });
     expect(mix.texture.cutoff).toBe(0.3);
     expect(mix.texture.filterType).toBe("lowpass");
+  });
+});
+
+describe("arpeggiator voice", () => {
+  it("defaults to Auto everywhere, keeps valid values and fixes invalid ones", () => {
+    expect(sanitizeArpVoice(undefined)).toEqual(DEFAULT_ARP_VOICE);
+    expect(sanitizeArpVoice({ pattern: "Down", rate: "1/16 note", span: 3 })).toEqual({ pattern: "Down", rate: "1/16 note", span: 3 });
+    expect(sanitizeArpVoice({ pattern: "Sideways", rate: "toString", span: 9 })).toEqual({ pattern: "Auto", rate: "Auto", span: 3 });
+    expect(sanitizeArpVoice({ span: 0 }).span).toBe(1);
+    expect(sanitizeArpVoice({ span: 1.6 }).span).toBe(2);
   });
 });
 

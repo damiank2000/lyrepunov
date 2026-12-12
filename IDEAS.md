@@ -28,9 +28,6 @@ decisions**, **Project history**, **Known limitations** and **Project layout**.
 - **Chord progression follows the walk (M).** Today the bass root comes from the
   attractor cycle. Add a mode where the chord changes follow the listener's
   region (stable/chaotic/edge), giving a more obviously "harmonic" piece.
-- **Arpeggiator instrument (S–M).** Plays the current chord as a pattern, with
-  the rate and direction driven by an orbit. Fits the existing instrument
-  interface.
 - **Lead line with call-and-response (M).** Two melodies that answer each other
   by sharing a motif seeded from the orbit.
 - **More scales and microtonal tunings (S).** Maqam, just intonation, 19-EDO.

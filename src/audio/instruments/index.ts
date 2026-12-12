@@ -1,4 +1,5 @@
 import type { InstrumentConfig } from "../mix";
+import { ArpeggiatorInstrument } from "./arpeggiator";
 import { BassInstrument } from "./bass";
 import { MelodyInstrument } from "./melody";
 import { NoiseInstrument } from "./noise";
@@ -24,5 +25,7 @@ export function createInstrument(config: InstrumentConfig, bus: Bus, host: Host)
       return new NoiseInstrument(config, bus, host);
     case "pad":
       return new PadInstrument(config, bus, host);
+    case "arpeggiator":
+      return new ArpeggiatorInstrument(config, bus, host);
   }
 }

@@ -77,7 +77,7 @@ the bass keeps track of its chord so melodies still follow it).
 
 **Instruments.** A garden starts with one of each type (bass, melody,
 percussion, texture), but you can have up to **8** in all, of any mix of types:
-the **+ Bass / + Melody / + Percussion / + Texture** buttons under the rows add
+the **+ Bass / + Melody / + Percussion / + Texture** buttons (and + Noise, + Pad and + Arpeggiator) under the rows add
 one while the music plays, and an instrument's settings have a name box and a
 **Remove** button, as does each row's **✕** (both ask first; you can remove all of them, default four included, and start from an empty garden). A removed instrument
 fades out at once. Each instrument has its own settings, and a melody has its
@@ -95,6 +95,16 @@ chaos rises), **Open** (root, fifth and the root an octave below, wide and
 hollow), **Triad**, **Seventh** or **Ninth**; and an Octave. If the garden has no
 bass, the garden supplies the chord changes itself, from the same attractor
 cycle, so pads and melodies still have a harmony to follow.
+
+The **Arpeggiator** type (also not in the starting garden) plays the bass's
+current chord one note at a time, in a pattern. Its settings: **Pattern** (Up,
+Down, Up & down, Random, or **Auto**), **Rate** (¼ note, ⅛ note, 1/16 note, or
+**Auto**) and **Range** (1 to 3 octaves), as well as an Octave. On Auto, its
+own running orbit chooses each bar's direction and speed (so by default it
+keeps changing shape), and it also opens and closes the tone. As the garden
+gets more chaotic the chord gains colour tones and the pattern gets a few more
+gaps; Structure makes it firmer and brighter. The "+ Arpeggiator" button adds
+one.
 
 There is a fifth type, **Noise**, which isn't in the starting garden: a bed of
 brown, pink or white noise whose brightness and level drift with its own orbit
@@ -259,6 +269,7 @@ settles into.
 | **Bass** | Loops the attractor cycle, mapped to scale degrees, so stable regions produce repeating bass lines on their own. In chaotic regions there is no cycle, so it holds the root |
 | **Melody** | Each note comes from the melody orbit's value. Structure limits leaps and pulls notes toward chord tones above the bass; Chaos widens leaps a little |
 | **Percussion** | Fires when the rhythm orbit crosses thresholds: rising through 0.5 → kick, big jumps → snare, rising through 0.8 → hat. In Melodic mode hits wait for their slot on the beat; in Free-form they fall loosely |
+| **Arpeggiator** | The pad's chord (so a triad, then a seventh and ninth as chaos rises) folded into one octave and repeated up through its range, played a note at a time in a pattern. With Pattern and Rate on Auto its orbit picks each bar's direction (down, up, up and down, random) and speed (quarter, eighth or sixteenth notes). A few gaps appear as chaos rises |
 | **Pad** | A slow chord built on the bass's current root (the scale's root, third and fifth stacked, then a seventh and ninth as chaos rises), voiced close together and held for at least a bar (half a bar when Melodic). When the chord changes, tones it shares with the last one keep sounding and only the others fade in and out, so it glides. Its filter opens and closes with its own orbit and brightens with chaos |
 | **Noise** | A noise bed through a low-pass filter. The instrument's own orbit sets the filter's cutoff (around a centre that depends on the colour) and a swell in level. Its light blinks on the beat so a steady bed still shows it is alive |
 | **Texture** | A detuned drone whose filter opens and spreads as λ rises, pink-noise wind that fades in with chaos, and a cloud of high grains whose density follows chaos |
@@ -751,6 +762,14 @@ master volume → limiter → soft clipper → speakers
     headless Edge: at Drone there are no grains, at Twinkle no drone, and the
     middle plays both. Not yet auditioned by ear.
 
+32. **An Arpeggiator instrument** — plays the bass's chord as a pattern, with
+    its pattern and rate chosen each bar by its own orbit when left on Auto (see
+    Using the app). The note pool and pattern order are plain functions in
+    `arpeggio.ts`, with tests. Checked by rendering it offline in headless Edge:
+    up, down and up-and-down patterns play the expected notes at the chosen rate,
+    and Auto changes bar by bar. Not yet auditioned by ear, so the sound (a soft
+    triangle pluck), levels and default sends are a first guess.
+
 ## Known limitations
 
 - **Offline needs one online visit first, per browser,** and the saved copy is only the app itself. Safari may clear it after a while without use. Installing on a phone has not been tried on a real device; it was checked in headless Edge only.
@@ -842,6 +861,7 @@ src/
     mix.ts             Instrument list, mixer and melody-voice settings, defaults, validation
     scales.ts          Scales and note mapping
     chords.ts          How the pad's chords are built and voiced from a root degree
+    arpeggio.ts        The arpeggiator's note pool and pattern order
     recording.ts       Records a take: WAV, compressed audio and MIDI together
     pcmCapture.ts      Audio worklet that captures uncompressed output for WAV
     wav.ts             WAV file writer

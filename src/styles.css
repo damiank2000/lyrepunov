@@ -866,6 +866,9 @@ input:focus-visible {
 .layer-pad {
   --c: var(--pad, #c9a0e8);
 }
+.layer-arpeggiator {
+  --c: var(--arp, #5fd0c0);
+}
 
 .solo,
 .mute,

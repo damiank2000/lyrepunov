@@ -55,45 +55,13 @@ const sameAs = <T extends object>(a: T, b: T) => (Object.keys(b) as (keyof T)[])
 
 const sameEffects = (a: EffectSlot[], b: EffectSlot[]) => a.length === b.length && a.every((e, i) => e.type === b[i].type && e.amount === b[i].amount);
 
-// Volume lives in the layer rows above the mixer, so strips ignore it for "changed" and reset.
+// Volume lives in the instrument's row (its fader), so the settings ignore it for "changed" and reset.
 // Effects are a list, compared on their own, so a chain that was emptied again isn't "changed".
 const withoutVolume = ({ volume, effects, ...rest }: ChannelMix) => rest;
 
 interface Props {
-  instruments: InstrumentConfig[];
-  onChange: (instruments: InstrumentConfig[]) => void;
-  onRemove: (id: string) => void;
-  onMove: (id: string, by: -1 | 1) => void;
-  /** Structure (0..1), which sets the base attack and release times the envelope scales. */
-  structure: number;
-}
-
-/** The DOM id of an instrument's strip, so the instrument list can open it. */
-export const stripId = (instrumentId: string) => `strip-${instrumentId}`;
-
-/** One collapsible strip per instrument. */
-export function MixerPanel({ instruments, onChange, onRemove, onMove, structure }: Props) {
-  return (
-    <div className="mixer">
-      {instruments.length === 0 && <p className="hint">No instruments. Add one with the + buttons above.</p>}
-      {instruments.map((inst, index) => (
-        <Strip
-          key={inst.id}
-          inst={inst}
-          structure={structure}
-          canMoveUp={index > 0}
-          canMoveDown={index < instruments.length - 1}
-          onMove={(by) => onMove(inst.id, by)}
-          onRemove={() => onRemove(inst.id)}
-          onChange={(next) => onChange(instruments.map((i) => (i.id === inst.id ? next : i)))}
-        />
-      ))}
-    </div>
-  );
-}
-
-interface StripProps {
   inst: InstrumentConfig;
+  /** Structure (0..1), which sets the base attack and release times the envelope scales. */
   structure: number;
   onRemove: () => void;
   canMoveUp: boolean;
@@ -102,8 +70,12 @@ interface StripProps {
   onChange: (inst: InstrumentConfig) => void;
 }
 
-/** One instrument's strip: synth (melody), filter, effect and level. */
-function Strip({ inst, structure, onRemove, canMoveUp, canMoveDown, onMove, onChange }: StripProps) {
+/**
+ * Everything about one instrument except its row (name, mute, solo, fader): its own Structure and
+ * timing, its voice, filter, effects and level, and at the bottom Reset, Move and Remove.
+ * Shown under the instrument's row when that is expanded.
+ */
+export function InstrumentSettings({ inst, structure, onRemove, canMoveUp, canMoveDown, onMove, onChange }: Props) {
   const layer = inst.type;
   const c = inst.mix;
   const isMelody = layer === "melody";
@@ -139,29 +111,6 @@ function Strip({ inst, structure, onRemove, canMoveUp, canMoveDown, onMove, onCh
       ...(isPad ? { pad: DEFAULT_PAD_VOICE } : {}),
     });
   return (
-        <details id={stripId(inst.id)} className={`strip layer-${layer}`}>
-          <summary>
-            <span className="strip-dot" />
-            <span className="strip-name">{inst.name}</span>
-            <span className="strip-summary">
-              {isNoise && <span className="strip-fx">{noise.color}</span>}
-              {isPad && pad.chord !== "Auto" && <span className="strip-fx">{pad.chord}</span>}
-              {!isMelody && inst.octave !== 0 && <span className="strip-fx">{`Octave ${inst.octave > 0 ? "+" : "−"}${Math.abs(inst.octave)}`}</span>}
-              {inst.structure !== 0 && <span className="strip-fx">Own structure</span>}
-              {inst.timing !== 0 && <span className="strip-fx">Timing</span>}
-              {isMelody && melodyVoice.waveform !== "Auto" && <span className="strip-fx">{melodyVoice.waveform}</span>}
-              {isMelody && melodyVoice.octave !== 0 && <span className="strip-fx">{`Octave ${melodyVoice.octave > 0 ? "+" : "−"}${Math.abs(melodyVoice.octave)}`}</span>}
-              {isMelody && (melodyVoice.attack !== 0 || melodyVoice.decay !== 0 || melodyVoice.sustain !== DEFAULT_MELODY_VOICE.sustain || melodyVoice.release !== 0) && (
-                <span className="strip-fx">Envelope</span>
-              )}
-              {c.effects.map((e, i) => (
-                <span key={i} className="strip-fx">
-                  {e.type}
-                </span>
-              ))}
-              {changed && <span className="strip-changed" title="Changed from default" />}
-            </span>
-          </summary>
           <div className="strip-body">
         <fieldset className="strip-group">
           <legend>Instrument</legend>
@@ -517,6 +466,5 @@ function Strip({ inst, structure, onRemove, canMoveUp, canMoveDown, onMove, onCh
               Remove {inst.name || LAYER_LABELS[inst.type]}
             </button>
           </div>
-        </details>
   );
 }

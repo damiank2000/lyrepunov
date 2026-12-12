@@ -459,72 +459,27 @@ body {
   padding: 6px 9px;
 }
 
-.mixer {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+/* An instrument: its row (name, mute, solo, remove, fader), and under it, when expanded, its settings */
+.instrument {
+  min-width: 0;
 }
 
-.strip {
+.instrument-detail {
+  margin: 0 0 8px;
   border: 1px solid var(--border);
+  border-left: 3px solid var(--c);
   border-radius: 8px;
   background: var(--surface);
 }
 
-.strip summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  cursor: pointer;
-  list-style: none;
-  user-select: none;
-}
-
-.strip summary::-webkit-details-marker {
-  display: none;
-}
-
-.strip summary::after {
-  content: "▸";
+.layer-chevron {
+  margin-left: auto;
   color: var(--muted);
   transition: transform 0.15s;
 }
 
-.strip[open] summary::after {
+.instrument.open .layer-chevron {
   transform: rotate(90deg);
-}
-
-.strip-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--c);
-}
-
-.strip-name {
-  flex: 1;
-}
-
-.strip-summary {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.strip-fx {
-  font-size: 11px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  color: var(--c);
-  border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
-}
-
-.strip-changed {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--muted);
 }
 
 .strip-group {
@@ -943,19 +898,6 @@ input:focus-visible {
 .remove:focus-visible {
   border-color: #e05050;
   color: #e05050;
-}
-
-.strip-flash {
-  animation: strip-flash 1.2s ease-out;
-}
-
-@keyframes strip-flash {
-  from {
-    box-shadow: 0 0 0 2px var(--c);
-  }
-  to {
-    box-shadow: 0 0 0 2px transparent;
-  }
 }
 
 .load-meter {

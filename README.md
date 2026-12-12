@@ -29,14 +29,13 @@ Press **Play** (or the space bar). Browsers only allow audio after a click or
 key press, so nothing sounds until you do.
 
 **Panel sections.** The panel has the Play button, the instrument rows and
-Record at the top, always visible, and below them the sections: Music, Mixer,
-Reverb, Saved gardens, Evolution, Fractal and Diagnostics. Click a section's
-heading (or focus it and press Enter or space) to fold it away or open it
-again. Your choices are remembered on this device, not saved in gardens. Before
-you've chosen, a computer shows every section except Diagnostics, and a phone
-(a touch screen as the main pointer) shows only Music, to save scrolling.
-Clicking an instrument's name in the rows above opens the Mixer if it is folded,
-then that instrument's strip.
+Record at the top, always visible, and below them the sections: Music, Reverb,
+Saved gardens, Evolution, Fractal and Diagnostics. Click a section's heading (or
+focus it and press Enter or space) to fold it away or open it again. Your
+choices are remembered on this device, not saved in gardens. Before you've
+chosen, a computer shows every section except Diagnostics, and a phone (a touch
+screen as the main pointer) shows only Music, to save scrolling. (Each
+instrument's own settings are not a section: they open under its row, below.)
 
 ### The fractal
 
@@ -65,8 +64,10 @@ then that instrument's strip.
 | **Evolution** | Whether the listener wanders while playing, and how fast |
 
 Each instrument has a two-line row. The first line has its name, which flashes
-when it plays and, when clicked, scrolls to that instrument's strip in the Mixer
-and opens it, then three small buttons: **M** mutes it, **S** solos it and **✕**
+when it plays and, when clicked, opens or folds that instrument's settings
+directly under the row (see Instrument settings below; several can be open at
+once, and which are open isn't remembered), then three small buttons: **M**
+mutes it, **S** solos it and **✕**
 removes it (after asking you to confirm, since its settings are lost). The
 second line is its volume fader. The fader runs from **Off** (all the way
 down, completely silent) to +6 dB; double-click it to reset to 0 dB. On a touch screen a slider moves only when you drag its handle, so scrolling past it is safe. A muted
@@ -77,9 +78,9 @@ the bass keeps track of its chord so melodies still follow it).
 **Instruments.** A garden starts with one of each type (bass, melody,
 percussion, texture), but you can have up to **8** in all, of any mix of types:
 the **+ Bass / + Melody / + Percussion / + Texture** buttons under the rows add
-one while the music plays, and each strip in the Mixer has a name box and a
+one while the music plays, and an instrument's settings have a name box and a
 **Remove** button, as does each row's **✕** (both ask first; you can remove all of them, default four included, and start from an empty garden). A removed instrument
-fades out at once. Each instrument has its own mixer strip, and a melody has its
+fades out at once. Each instrument has its own settings, and a melody has its
 own voice (waveform, octave, envelopes), so two melodies can sit in different
 octaves with different sounds. The limit is there because each instrument costs
 audio CPU, which matters on phones; it can be raised if it proves too tight.
@@ -88,7 +89,7 @@ round the cycle), so it doesn't just double the original. The original
 percussion and texture follow the garden's shared rhythm orbit.
 
 There is a **Pad** type too, which isn't in the starting garden either: slow,
-soft chords that follow the bass's harmony (see How it works). Its strip has a
+soft chords that follow the bass's harmony (see How it works). Its settings have a
 **Chord** setting: **Auto** (a triad that gains a seventh and then a ninth as
 chaos rises), **Open** (root, fifth and the root an octave below, wide and
 hollow), **Triad**, **Seventh** or **Ninth**; and an Octave. If the garden has no
@@ -97,13 +98,13 @@ cycle, so pads and melodies still have a harmony to follow.
 
 There is a fifth type, **Noise**, which isn't in the starting garden: a bed of
 brown, pink or white noise whose brightness and level drift with its own orbit
-(see the Mixer section). Brown is a deep rumble, pink is natural like rain, and
+(see Instrument settings). Brown is a deep rumble, pink is natural like rain, and
 white is a bright hiss.
 
 **S** solos an instrument: while any are soloed only they
 are heard, whatever else is playing. Like mute, solo is a listening preference
-and isn't saved with a garden. Each strip in the Mixer can move its instrument
-up or down the list.
+and isn't saved with a garden. An instrument's settings can move it up or down
+the list.
 
 **Measure audio load** (in the **Diagnostics** section at the bottom of the panel) renders a few seconds of the garden as
 it is playing right now, offline, and times it. It reports the cost as a share of
@@ -129,12 +130,15 @@ start on Large; other devices on Normal. The choice is remembered per device and
 takes effect after a reload. With a larger buffer the first couple of seconds after pressing
 play can report late steps while everything starts up; it settles after that.
 
-### Mixer
+### Instrument settings
 
-Each instrument has a collapsible strip. A collapsed strip shows badges for its
-active waveform and effects, and a dot if it differs from the default. At the
-bottom of an open strip are **Reset**, **Move up / down** (its place in the
-list) and **Remove**, kept apart from the settings above them.
+Click an instrument's name in the list to open its settings under its row
+(click again to fold them away). The row keeps its own controls (name, mute,
+solo, remove, volume fader); everything else about the instrument is below it,
+in the groups listed here. At the bottom are **Reset** (back to the type's
+defaults, keeping the volume), **Move up / down** (its place in the list) and
+**Remove**, kept apart from the settings above them. There are no badges
+summarising what has changed: **Reset** is greyed out while nothing has.
 
 - **Instrument** (every type): the **Name**, a **Structure** offset (-100% to
   +100%, added to the main Musical structure so this one instrument can be looser
@@ -165,8 +169,7 @@ list) and **Remove**, kept apart from the settings above them.
   Add effect** adds one at the end (it picks a type not already in the chain,
   where there is one, and starts it at its defaults); each has **▲ ▼** to move
   it earlier or later and **✕** to remove it. Changing an effect's type resets
-  its settings. The same effect may appear more than once. A collapsed strip
-  shows the chain as badges, in order. The types:
+  its settings. The same effect may appear more than once. The types:
   - **Chorus**, **Phaser**, **Distortion**, **Bitcrusher**: one **Amount**
     (how wet; for distortion and bitcrusher, also how hard).
   - **Filter sweep**: a filter whose cutoff sweeps up and down with the tempo.
@@ -310,8 +313,19 @@ master volume → limiter → soft clipper → speakers
   saved choice wins over them. A section only saves when the person changes it:
   browsers also fire the toggle event for a section's initial state, and saving
   that would have turned the defaults into saved choices. Folded sections stay
-  mounted, so their controls keep their state and the Mixer's strips can still be
-  opened from the instrument rows, but folding saves no CPU.
+  mounted, so their controls keep their state, but folding saves no CPU.
+- **One list of instruments, with the settings inside it.** The instrument rows
+  and the Mixer section's strips were two lists of the same instruments, and a
+  click on a name scrolled you from one to the other. The Mixer section is gone:
+  clicking a name now unfolds that instrument's settings in place, under its
+  row. The settings are the same component as before, so nothing about them
+  changed. Several can be open at once; which are open is not remembered, since
+  a new session usually wants a short list to start from. The strips' summary
+  badges (waveform, effects, "changed" dot) were dropped rather than moved: with
+  the settings one click away their job of saying what was set is small, and
+  **Reset** greys out when nothing differs. They are easy to add back inside the
+  settings. The row's **✕** and the **Remove** at the bottom of the settings
+  both stay.
 - **The title is gone.** The "Chaotic Garden" heading and its subtitle took the
   top of the panel; the Play button is now first. The page still has the name as
   its browser tab title.
@@ -679,6 +693,14 @@ master volume → limiter → soft clipper → speakers
     survive a reload, that clicking an instrument's name opens a folded Mixer
     and its strip, and that folded strips stay mounted. The default choices and
     the saved-state reader have unit tests.
+27. **The Mixer section folded into the instrument list** — clicking an
+    instrument's name now opens its settings under its row, instead of scrolling
+    to a duplicate strip in a Mixer section, which no longer exists. The strip's
+    summary badges were dropped (see Design decisions). `MixerPanel.tsx` became
+    `InstrumentSettings.tsx`. Checked in headless Edge: the sections no longer
+    include Mixer; a click opens that instrument's settings inside its own
+    block, two can be open at once, an effect added there goes to that
+    instrument only, and Move down and Remove at the bottom of the settings work.
 
 ## Known limitations
 
@@ -777,7 +799,8 @@ src/
   presets/
     snapshot.ts        The saved-garden format (version 2; version 1 is migrated), share-link encoding, validation
     storage.ts         Browser storage, export and import for saved gardens
-  ui/                  React panels: controls, layer rows, load meter, mixer, envelope graph, recorder, saved gardens,
+  ui/                  React panels: controls, instrument rows (LayerControls), instrument settings, load meter,
+                       envelope graph, recorder, saved gardens,
                        and sections.ts (which panel sections start open, and remembering the choice)
   App.tsx              Wires the fractal, listener, engine and panels together
 ```

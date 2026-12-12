@@ -9,9 +9,7 @@ import { FractalCanvas, type FractalHandle } from "./render/FractalCanvas";
 import { LayerControls } from "./ui/LayerControls";
 import { LoadMeter } from "./ui/LoadMeter";
 import { NumberField, Section, Select, Slider } from "./ui/controls";
-import { MixerPanel, stripId } from "./ui/MixerPanel";
 import { RecorderPanel } from "./ui/RecorderPanel";
-import { sectionId } from "./ui/sections";
 import { SavedPanel } from "./ui/SavedPanel";
 import { DEFAULT_SNAPSHOT, snapshotFromHash, type Snapshot } from "./presets/snapshot";
 import { renderThumbnail } from "./render/thumbnail";
@@ -266,19 +264,6 @@ export function App() {
     if (!window.confirm(`Remove “${name}”? Its settings will be lost.`)) return;
     setSettings((s) => ({ ...s, instruments: s.instruments.filter((i) => i.id !== id) }));
   };
-  // Opens an instrument's strip in the mixer and scrolls to it
-  const openStrip = (id: string) => {
-    const strip = document.getElementById(stripId(id)) as HTMLDetailsElement | null;
-    if (!strip) return;
-    // The mixer section may be folded away
-    const mixer = document.getElementById(sectionId("Mixer")) as HTMLDetailsElement | null;
-    if (mixer) mixer.open = true;
-    strip.open = true;
-    strip.scrollIntoView({ behavior: "smooth", block: "start" });
-    strip.classList.remove("strip-flash");
-    void strip.offsetWidth; // restart the animation if it was already running
-    strip.classList.add("strip-flash");
-  };
   const toggleSolo = (id: string) => setSolo((s) => ({ ...s, [id]: !s[id] }));
   const moveInstrument = (id: string, by: -1 | 1) =>
     setSettings((s) => {
@@ -327,7 +312,9 @@ export function App() {
           muted={settings.muted}
           instruments={settings.instruments}
           onToggle={toggleMute}
-          onOpen={openStrip}
+          structure={settings.structure}
+          onChange={(next) => updateSettings({ instruments: settings.instruments.map((i) => (i.id === next.id ? next : i)) })}
+          onMove={moveInstrument}
           onRemove={removeInstrument}
           solo={solo}
           onSolo={toggleSolo}
@@ -418,16 +405,6 @@ export function App() {
             }}
           />
           {buffer !== INITIAL_BUFFER && <p className="hint">Reload the page to use the new buffer.</p>}
-        </Section>
-
-        <Section title="Mixer">
-          <MixerPanel
-            instruments={settings.instruments}
-            structure={settings.structure}
-            onChange={(instruments) => updateSettings({ instruments })}
-            onRemove={removeInstrument}
-            onMove={moveInstrument}
-          />
         </Section>
 
         <Section title="Reverb">

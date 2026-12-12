@@ -1,6 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ChaoticGarden } from "../audio/garden";
 import { RangeInput } from "./controls";
+import { InstrumentSettings } from "./InstrumentSettings";
 import { LAYERS, LAYER_LABELS, MAX_INSTRUMENTS, VOLUME_OFF, VOLUME_RANGE, type InstrumentConfig, type Layer } from "../audio/mix";
 
 const GLOW_MS = 180;
@@ -14,20 +15,25 @@ interface Props {
   solo: Record<string, boolean>;
   onSolo: (id: string) => void;
   onToggle: (id: string) => void;
-  /** Shows the instrument's detail strip in the mixer. */
-  onOpen: (id: string) => void;
   /** Asks to confirm, then removes. */
   onRemove: (id: string) => void;
   onVolume: (id: string, volume: number) => void;
   onAdd: (type: Layer) => void;
+  /** Replaces an instrument with its edited self (its settings, from the expanded panel). */
+  onChange: (instrument: InstrumentConfig) => void;
+  onMove: (id: string, by: -1 | 1) => void;
+  /** Structure (0..1), which sets the base attack and release times a melody's envelope scales. */
+  structure: number;
 }
 
 /**
- * Two lines per instrument. First: its name, a button that flashes when it plays and takes you to
- * its detail strip when clicked, then Mute, Solo and Remove. Second: its volume fader (all the
- * way down is silent).
+ * Each instrument is a block. Its row has two lines: first its name, a button that flashes when it
+ * plays and expands the block when clicked, then Mute, Solo and Remove; second its volume fader (all
+ * the way down is silent). Expanded, the block shows all of the instrument's other settings.
  */
-export function LayerControls({ garden, muted, instruments, solo, onSolo, onToggle, onOpen, onRemove, onVolume, onAdd }: Props) {
+export function LayerControls({ garden, muted, instruments, solo, onSolo, onToggle, onRemove, onVolume, onAdd, onChange, onMove, structure }: Props) {
+  // Which instruments are expanded. Not remembered: a new session starts with all of them folded
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   // The animation loop outlives renders, so it reads the current list from here
   const ids = useRef<string[]>([]);
@@ -55,19 +61,28 @@ export function LayerControls({ garden, muted, instruments, solo, onSolo, onTogg
 
   return (
     <div className="layers">
-      {instruments.map(({ id, type, name, mix }) => {
+      {instruments.map((inst, index) => {
+        const { id, type, name, mix } = inst;
         const volume = mix.volume;
         const silent = muted[id] || volume <= VOLUME_OFF || (anySolo && !solo[id]);
+        const open = !!expanded[id];
+        const detailId = `instrument-${id}`;
         return (
-          <div key={id} className={`layer-row layer-${type}${silent ? " silent" : ""}`}>
+          <div key={id} className={`instrument layer-${type}${open ? " open" : ""}`}>
+          <div className={`layer-row layer-${type}${silent ? " silent" : ""}`}>
             <button
               ref={(el) => (refs.current[id] = el)}
               className={`layer${muted[id] ? " muted" : ""}`}
-              title={`Show ${name}'s settings`}
-              onClick={() => onOpen(id)}
+              title={open ? `Fold away ${name}'s settings` : `Show ${name}'s settings`}
+              aria-expanded={open}
+              aria-controls={open ? detailId : undefined}
+              onClick={() => setExpanded((e) => ({ ...e, [id]: !e[id] }))}
             >
               <span className="led" />
               <span className="layer-name">{name}</span>
+              <span className="layer-chevron" aria-hidden="true">
+                ▸
+              </span>
             </button>
             <button
               className={`mute${muted[id] ? " on" : ""}`}
@@ -100,6 +115,20 @@ export function LayerControls({ garden, muted, instruments, solo, onSolo, onTogg
               title="Double-click to reset to 0 dB"
             />
             <output>{formatVolume(volume)}</output>
+          </div>
+          {open && (
+            <div id={detailId} className="instrument-detail">
+              <InstrumentSettings
+                inst={inst}
+                structure={structure}
+                canMoveUp={index > 0}
+                canMoveDown={index < instruments.length - 1}
+                onMove={(by) => onMove(id, by)}
+                onRemove={() => onRemove(id)}
+                onChange={onChange}
+              />
+            </div>
+          )}
           </div>
         );
       })}

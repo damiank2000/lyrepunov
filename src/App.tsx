@@ -11,6 +11,7 @@ import { LoadMeter } from "./ui/LoadMeter";
 import { NumberField, Section, Select, Slider } from "./ui/controls";
 import { MixerPanel, stripId } from "./ui/MixerPanel";
 import { RecorderPanel } from "./ui/RecorderPanel";
+import { sectionId } from "./ui/sections";
 import { SavedPanel } from "./ui/SavedPanel";
 import { DEFAULT_SNAPSHOT, snapshotFromHash, type Snapshot } from "./presets/snapshot";
 import { renderThumbnail } from "./render/thumbnail";
@@ -269,6 +270,9 @@ export function App() {
   const openStrip = (id: string) => {
     const strip = document.getElementById(stripId(id)) as HTMLDetailsElement | null;
     if (!strip) return;
+    // The mixer section may be folded away
+    const mixer = document.getElementById(sectionId("Mixer")) as HTMLDetailsElement | null;
+    if (mixer) mixer.open = true;
     strip.open = true;
     strip.scrollIntoView({ behavior: "smooth", block: "start" });
     strip.classList.remove("strip-flash");
@@ -314,11 +318,6 @@ export function App() {
       </main>
 
       <aside className="panel">
-        <header className="title">
-          <h1>Chaotic Garden</h1>
-          <p>Lyapunov fractals, heard</p>
-        </header>
-
         <button className={`play${playing ? " playing" : ""}`} onClick={togglePlay}>
           {playing ? "■ Stop" : "▶ Play"}
         </button>

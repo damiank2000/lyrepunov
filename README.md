@@ -28,6 +28,16 @@ any combination of settings.
 Press **Play** (or the space bar). Browsers only allow audio after a click or
 key press, so nothing sounds until you do.
 
+**Panel sections.** The panel has the Play button, the instrument rows and
+Record at the top, always visible, and below them the sections: Music, Mixer,
+Reverb, Saved gardens, Evolution, Fractal and Diagnostics. Click a section's
+heading (or focus it and press Enter or space) to fold it away or open it
+again. Your choices are remembered on this device, not saved in gardens. Before
+you've chosen, a computer shows every section except Diagnostics, and a phone
+(a touch screen as the main pointer) shows only Music, to save scrolling.
+Clicking an instrument's name in the rows above opens the Mixer if it is folded,
+then that instrument's strip.
+
 ### The fractal
 
 - **Drag** to pan, **scroll** to zoom.
@@ -121,14 +131,15 @@ play can report late steps while everything starts up; it settles after that.
 
 ### Mixer
 
-Each instrument has a collapsible strip, starting with its **Name** and a
-**Remove** button. A collapsed strip shows badges for its
-active waveform and effects, and a dot if it differs from the default.
+Each instrument has a collapsible strip. A collapsed strip shows badges for its
+active waveform and effects, and a dot if it differs from the default. At the
+bottom of an open strip are **Reset**, **Move up / down** (its place in the
+list) and **Remove**, kept apart from the settings above them.
 
 - **Instrument** (every type): the **Name**, a **Structure** offset (-100% to
   +100%, added to the main Musical structure so this one instrument can be looser
-  or tighter than the rest), **Timing** (up to half a sixteenth early or late),
-  **Octave** (bass, and the texture's grains), **Move up / down** and **Remove**.
+  or tighter than the rest), **Timing** (up to half a sixteenth early or late)
+  and **Octave** (bass, pad, and the texture's grains).
 - **Noise** (Noise only): **Colour** (brown, pink, white) and **Movement**: how
   far the orbit sweeps the noise's brightness (up to ±3 octaves) and swells its
   level. At 0 it's a steady bed. Structure sets the pace: long drifts in
@@ -290,6 +301,20 @@ master volume → limiter → soft clipper → speakers
   rate is computed from the tempo so they stay in time. That is why Filter
   sweep is its own filter and LFO rather than Tone's `AutoFilter`, which sweeps
   linearly in Hz and so sounds different.
+- **Panel sections are native `details` elements, with their state kept in local
+  storage.** The browser already gives `details` keyboard and screen-reader
+  behaviour, so nothing needed building for that. The choice is per device and
+  not part of a garden, like Audio quality, because how much of the panel you want
+  open is about your screen, not the piece. The defaults differ by device
+  (everything but Diagnostics on a computer; only Music on a phone) and the
+  saved choice wins over them. A section only saves when the person changes it:
+  browsers also fire the toggle event for a section's initial state, and saving
+  that would have turned the defaults into saved choices. Folded sections stay
+  mounted, so their controls keep their state and the Mixer's strips can still be
+  opened from the instrument rows, but folding saves no CPU.
+- **The title is gone.** The "Chaotic Garden" heading and its subtitle took the
+  top of the panel; the Play button is now first. The page still has the name as
+  its browser tab title.
 - **The strip's own sweep became the Filter sweep effect.** Gardens saved with a
   Sweep on a strip's filter load with a Filter sweep at the end of the chain that
   takes over the filter's type, slope, cutoff, resonance, rate and depth, and the
@@ -644,6 +669,16 @@ master volume → limiter → soft clipper → speakers
     opposite directions; volume sweep rises and falls with the beat and depth
     0 is flat; effects added or removed after building render the same as a
     chain built directly. Not yet auditioned by ear.
+26. **Foldable panel sections, tidier strips, and no title** — every section
+    below the instrument rows folds away, remembered per device, with a phone
+    defaulting to Music only (see Using the app and Design decisions). In an
+    instrument's strip, Move up, Move down and Remove moved from the Instrument
+    group to the bottom of the strip, below Reset. The "Chaotic Garden" heading
+    and subtitle were removed from the panel. Checked in headless Edge: the
+    defaults on a computer and (with a coarse pointer) a phone, that choices
+    survive a reload, that clicking an instrument's name opens a folded Mixer
+    and its strip, and that folded strips stay mounted. The default choices and
+    the saved-state reader have unit tests.
 
 ## Known limitations
 
@@ -742,7 +777,8 @@ src/
   presets/
     snapshot.ts        The saved-garden format (version 2; version 1 is migrated), share-link encoding, validation
     storage.ts         Browser storage, export and import for saved gardens
-  ui/                  React panels: controls, layer rows, load meter, mixer, envelope graph, recorder, saved gardens
+  ui/                  React panels: controls, layer rows, load meter, mixer, envelope graph, recorder, saved gardens,
+                       and sections.ts (which panel sections start open, and remembering the choice)
   App.tsx              Wires the fractal, listener, engine and panels together
 ```
 

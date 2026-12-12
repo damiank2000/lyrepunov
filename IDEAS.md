@@ -7,20 +7,14 @@ sessions), **L** (a project).
 
 ## Todo
 
-Things decided on, as opposed to ideas that might happen. Roughly in the order
-that makes sense to build them. (Done, so removed: several effects per
-instrument, the filter sweep as an effect, auto-pan and the volume sweep. See
-the README's Project history.)
+Things decided on, as opposed to ideas that might happen. Nothing at the moment.
+(Done, so removed: several effects per instrument, the filter sweep as an
+effect, auto-pan, the volume sweep and foldable panel sections. See the
+README's Project history.)
 
-- **Collapsible settings sections, or sections behind buttons (S–M).** The
-  control panel is long. Let each section (Fractal, Music, Reverb, Mixer,
-  Recording, Saved gardens, Diagnostics) fold away, or open from a button.
-  Remember the state per device, with a sensible default on a phone. Check that
-  the sliders, the keyboard and screen readers still work.
-
-README changes to remember for each: **Using the app**, **Mixer**, **Audio
-signal path** (the diagram changes), **Design decisions**, **Project history**,
-and **Project layout** if files are added.
+When you build something from here, the README changes to remember are **Using
+the app**, **Mixer**, **Audio signal path** (if routing changes), **Design
+decisions**, **Project history**, **Known limitations** and **Project layout**.
 
 ## Music
 

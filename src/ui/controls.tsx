@@ -1,11 +1,31 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { initialSectionOpen, saveSectionOpen, sectionId } from "./sections";
 
+/**
+ * A panel section that folds away. Its open or closed state is remembered on this device, and starts
+ * from a default that suits the device (see sections.ts). It is a native details element, so the
+ * keyboard and screen readers handle it, and what is inside stays mounted while it is closed.
+ */
 export function Section({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(() => initialSectionOpen(title));
   return (
-    <section className="section">
-      <h2>{title}</h2>
-      {children}
-    </section>
+    <details
+      className="section"
+      id={sectionId(title)}
+      open={open}
+      onToggle={(e) => {
+        const now = e.currentTarget.open;
+        // The browser also reports the initial state; only a real change is the person's choice
+        if (now === open) return;
+        setOpen(now);
+        saveSectionOpen(title, now);
+      }}
+    >
+      <summary>
+        <h2>{title}</h2>
+      </summary>
+      <div className="section-body">{children}</div>
+    </details>
   );
 }
 

@@ -210,17 +210,6 @@ function Strip({ inst, structure, onRemove, canMoveUp, canMoveDown, onMove, onCh
               onChange={(octave) => onChange({ ...inst, octave })}
             />
           )}
-          <div className="row even">
-            <button className="secondary" disabled={!canMoveUp} onClick={() => onMove(-1)} title="Move up the list">
-              ▲ Move up
-            </button>
-            <button className="secondary" disabled={!canMoveDown} onClick={() => onMove(1)} title="Move down the list">
-              ▼ Move down
-            </button>
-          </div>
-          <button className="secondary" onClick={onRemove}>
-            Remove {inst.name || LAYER_LABELS[inst.type]}
-          </button>
         </fieldset>
 
         {isPad && (
@@ -514,6 +503,18 @@ function Strip({ inst, structure, onRemove, canMoveUp, canMoveDown, onMove, onCh
 
             <button className="secondary" disabled={!changed} onClick={reset}>
               Reset {inst.name}
+            </button>
+
+            <div className="row even">
+              <button className="secondary" disabled={!canMoveUp} onClick={() => onMove(-1)} title="Move up the list">
+                ▲ Move up
+              </button>
+              <button className="secondary" disabled={!canMoveDown} onClick={() => onMove(1)} title="Move down the list">
+                ▼ Move down
+              </button>
+            </div>
+            <button className="secondary" onClick={onRemove}>
+              Remove {inst.name || LAYER_LABELS[inst.type]}
             </button>
           </div>
         </details>

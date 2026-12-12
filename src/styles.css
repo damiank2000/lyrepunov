@@ -126,19 +126,6 @@ body {
   gap: 16px;
 }
 
-.title h1 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-
-.title p {
-  margin: 2px 0 0;
-  color: var(--muted);
-  font-size: 13px;
-}
-
 .play {
   font: inherit;
   font-size: 15px;
@@ -620,12 +607,39 @@ body {
   padding: 4px 10px 12px;
 }
 
+/* A panel section that folds away: the heading is the button */
 .section {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-top: 14px;
+  padding-top: 4px;
   border-top: 1px solid var(--border);
+}
+
+.section > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.section > summary::after {
+  content: "▸";
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.section[open] > summary::after {
+  transform: rotate(90deg);
+}
+
+.section > summary:hover h2 {
+  color: var(--text);
 }
 
 .section h2 {
@@ -635,6 +649,13 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--muted);
+}
+
+.section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 2px 0 8px;
 }
 
 .slider {

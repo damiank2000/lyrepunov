@@ -76,8 +76,6 @@ decisions**, **Project history**, **Known limitations** and **Project layout**.
 - **Preset gardens built in (S).** A small gallery of starter gardens so a new
   visitor hears something good straight away.
 - **Keyboard shortcuts and a help overlay (S).**
-- **Installable app / offline (S).** A manifest and service worker so it works
-  as a PWA on a phone.
 
 ## Recording and sharing
 

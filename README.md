@@ -225,6 +225,10 @@ for backup or to move them to another browser or device. **Import…** adds the
 gardens from such a file; ones already present are skipped, and a file that
 isn't an export is rejected.
 
+### Install and offline use
+
+The app can be installed (the browser's Install button or "Add to home screen"), and once it has been opened online it starts with no network too. Online, it always loads the latest version: a new deploy appears on the next load, with no second refresh. Gardens are saved in the browser, so they are there offline as well.
+
 ## How it works
 
 ### The maths
@@ -486,6 +490,14 @@ master volume → limiter → soft clipper → speakers
   plain TypeScript with no audio dependencies**, so they're unit-tested
   directly.
 
+- **A hand-written service worker, network first for the page.** The cost of
+  offline support is usually stale updates. Here the page is fetched from the
+  network each time (the saved copy is only a fallback), and the built files
+  are named by content, so they can be kept and reused safely. That needs no
+  build step or plugin, and `sw.js` doesn't change when the app does. The
+  price: offline start-up is as fast as the saved copy allows, but online
+  start-up still waits for the page request (it is small).
+
 ## Project history
 
 1. **Chaotic Garden** — live WebGL fractal with pan/zoom and controls, the
@@ -720,8 +732,18 @@ master volume → limiter → soft clipper → speakers
     and 3 octaves for the phaser), so they sound as they did. Checked by
     rendering offline in headless Edge. Not yet auditioned by ear.
 
+30. **Installable and offline** — a web app manifest, icons and a small service
+    worker. The page itself is fetched from the network first (falling back to
+    the saved copy offline or after 4 s), and the built files, which are renamed
+    whenever they change, come from the saved copy, so going online costs
+    nothing and an update shows on the next load. Old files are cleared when the
+    page is fetched. Checked in headless Edge against a production build:
+    registered and cached on the first visit, reloaded and ran with the network
+    off, and a changed build replaced the old files on the next visit.
+
 ## Known limitations
 
+- **Offline needs one online visit first, per browser,** and the saved copy is only the app itself. Safari may clear it after a while without use. Installing on a phone has not been tried on a real device; it was checked in headless Edge only.
 - **The sound balance hasn't been tuned by ear.** Levels were set from
   measurements of recordings; layer balance and default sends may want
   adjusting after listening.
@@ -790,6 +812,7 @@ recorded audio.
 ## Project layout
 
 ```
+public/                manifest, icons and the service worker (sw.js), copied to dist as they are
 src/
   engine/
     lyapunov.ts        Sequence parsing, Lyapunov exponent, attractor cycles, running orbits
@@ -824,6 +847,8 @@ src/
 ```
 
 ## Deployment
+
+The app is a PWA (progressive web app): `public/manifest.webmanifest`, the icons and `public/sw.js` are copied into `dist/` as they are, and `src/main.tsx` registers the service worker in production builds only. `sw.js` needs no change when the app changes (see Design decisions).
 
 Every push to `main` runs `.github/workflows/deploy.yml`: install, test, build,
 and publish `dist/` to GitHub Pages. The repository's **Settings → Pages →

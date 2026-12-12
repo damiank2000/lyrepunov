@@ -403,7 +403,7 @@ body {
 
 .saved-list li {
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: 1fr auto auto auto;
   gap: 4px;
   align-items: center;
 }

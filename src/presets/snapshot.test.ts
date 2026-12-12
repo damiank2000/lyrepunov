@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultEffect } from "../audio/mix";
+import { DEFAULT_INSTRUMENTS, defaultEffect } from "../audio/mix";
 import { DEFAULT_SNAPSHOT, decodeSnapshot, encodeSnapshot, sanitizeSnapshot, shareUrl, snapshotFromHash } from "./snapshot";
 import { exportSaved, loadSaved, mergeSaved, parseExport, storeSaved, type SavedGarden } from "./storage";
 
@@ -11,7 +11,7 @@ const custom = {
   chaos: 0.85,
   scale: "Dorian" as const,
   evolve: false,
-  instruments: DEFAULT_SNAPSHOT.instruments.map((i) =>
+  instruments: DEFAULT_INSTRUMENTS.map((i) =>
     i.type === "percussion" ? { ...i, name: "Drums", mix: { ...i.mix, pan: -0.4, effects: [{ type: "Bitcrusher" as const, amount: 0.8 }, { ...defaultEffect("Chorus"), amount: 0.3 }] } } : i,
   ),
 };
@@ -42,7 +42,7 @@ describe("sanitizeSnapshot", () => {
   });
 
   it("fills missing fields with defaults", () => {
-    expect(sanitizeSnapshot({ v: 1 })).toEqual(DEFAULT_SNAPSHOT);
+    expect(sanitizeSnapshot({ v: 1 })).toEqual({ ...DEFAULT_SNAPSHOT, instruments: DEFAULT_INSTRUMENTS }); // a version 1 garden had the four
   });
 
   it("clamps or replaces out-of-range and invalid values", () => {
@@ -98,7 +98,7 @@ describe("gardens saved before instruments were a list (version 1)", () => {
   });
 
   it("with no mixer at all get the default instruments", () => {
-    expect(sanitizeSnapshot({ v: 1 })!.instruments).toEqual(DEFAULT_SNAPSHOT.instruments);
+    expect(sanitizeSnapshot({ v: 1 })!.instruments).toEqual(DEFAULT_INSTRUMENTS);
   });
 
   it("migrate to the same thing whether saved once or round-tripped again", () => {
@@ -111,8 +111,8 @@ describe("instrument lists (version 2)", () => {
   const load = (instruments: unknown) => sanitizeSnapshot({ v: 2, instruments })!.instruments;
 
   it("fall back to the default garden when missing, empty or junk", () => {
-    expect(load(undefined)).toEqual(DEFAULT_SNAPSHOT.instruments);
-    expect(load([{ type: "kazoo" }, 7, null])).toEqual(DEFAULT_SNAPSHOT.instruments);
+    expect(load(undefined)).toEqual(DEFAULT_INSTRUMENTS); // gardens saved before instruments were a list
+    expect(load([{ type: "kazoo" }, 7, null])).toEqual(DEFAULT_INSTRUMENTS);
   });
 
   it("keep a deliberately empty garden empty", () => {
@@ -162,6 +162,12 @@ describe("instrument lists (version 2)", () => {
     expect(b.noise).toEqual({ color: "Brown", movement: 1 });
     expect(load([{ type: "noise", noise: { color: "White" } }])[0].noise?.color).toBe("White");
     expect(load([{ type: "bass", noise: { color: "White" } }])[0].noise).toBeUndefined();
+  });
+
+  it("start a new session with no instruments, while older gardens keep the four they had", () => {
+    expect(DEFAULT_SNAPSHOT.instruments).toEqual([]);
+    expect(sanitizeSnapshot({ v: 2 })!.instruments).toEqual(DEFAULT_INSTRUMENTS);
+    expect(sanitizeSnapshot({ v: 2, instruments: [] })!.instruments).toEqual([]);
   });
 
   it("do not put noise in a version 1 garden or the default garden", () => {

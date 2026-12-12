@@ -7,6 +7,8 @@ interface Props {
   getThumbnail: (s: Snapshot) => string | undefined;
   suggestedName: string;
   onLoad: (s: Snapshot) => void;
+  /** Starts again from nothing: no instruments, every setting at its default. Asked about here first. */
+  onNew: () => void;
 }
 
 const newId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -26,7 +28,7 @@ async function copyLink(snapshot: Snapshot): Promise<boolean> {
   }
 }
 
-export function SavedPanel({ getSnapshot, getThumbnail, suggestedName, onLoad }: Props) {
+export function SavedPanel({ getSnapshot, getThumbnail, suggestedName, onLoad, onNew }: Props) {
   const [saved, setSaved] = useState<SavedGarden[]>(() => loadSaved());
   const [name, setName] = useState("");
   const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null);
@@ -53,6 +55,13 @@ export function SavedPanel({ getSnapshot, getThumbnail, suggestedName, onLoad }:
     update([garden, ...saved]);
     setName("");
     flash(`Saved “${garden.name}”`);
+  };
+
+  const overwrite = (g: SavedGarden) => {
+    if (!window.confirm(`Overwrite “${g.name}” with the current garden? What it holds now will be lost.`)) return;
+    const snapshot = getSnapshot();
+    update(saved.map((x) => (x.id === g.id ? { ...x, savedAt: Date.now(), thumbnail: getThumbnail(snapshot), snapshot } : x)));
+    flash(`Saved over “${g.name}”`);
   };
 
   const share = async (snapshot: Snapshot) => {
@@ -94,6 +103,13 @@ export function SavedPanel({ getSnapshot, getThumbnail, suggestedName, onLoad }:
           Save
         </button>
       </form>
+      <button
+        className="secondary"
+        title="Clear everything: no instruments, and every setting back to its default"
+        onClick={() => window.confirm("Start a new garden? This removes every instrument and puts every setting back to its default. Anything you haven't saved will be lost.") && onNew()}
+      >
+        New garden…
+      </button>
       <button className="secondary" onClick={() => share(getSnapshot())}>
         Copy link to this garden
       </button>
@@ -127,6 +143,9 @@ export function SavedPanel({ getSnapshot, getThumbnail, suggestedName, onLoad }:
                     {g.snapshot.sequence} · {formatDate(g.savedAt)}
                   </span>
                 </span>
+              </button>
+              <button className="secondary icon" onClick={() => overwrite(g)} title="Save the current garden over this one" aria-label={`Save the current garden over “${g.name}”`}>
+                💾
               </button>
               <button className="secondary icon" onClick={() => share(g.snapshot)} title="Copy share link" aria-label={`Copy link to “${g.name}”`}>
                 🔗

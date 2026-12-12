@@ -257,6 +257,13 @@ export function App() {
     setEvolveSpeed(s.evolveSpeed);
   };
 
+  // Back to a blank slate. Mute and solo belong to the old instruments, whose ids a new one could reuse
+  const newGarden = () => {
+    loadSnapshot(DEFAULT_SNAPSHOT);
+    setSolo({});
+    setSettings((s) => ({ ...s, muted: {} }));
+  };
+
   const addInstrument = (type: Layer) =>
     setSettings((s) => (s.instruments.length >= MAX_INSTRUMENTS ? s : { ...s, instruments: [...s.instruments, addableInstrument(s.instruments, type)] }));
   const removeInstrument = (id: string) => {
@@ -420,6 +427,7 @@ export function App() {
             getThumbnail={getThumbnail}
             suggestedName={`${sequence.map((s) => "AB"[s]).join("")} · ${region.toLowerCase()}`}
             onLoad={loadSnapshot}
+            onNew={newGarden}
           />
         </Section>
 
@@ -462,9 +470,6 @@ export function App() {
             <NumberField label="b min" value={view.bMin} onCommit={(bMin) => bMin < view.bMax && changeView({ ...view, bMin })} />
             <NumberField label="b max" value={view.bMax} onCommit={(bMax) => bMax > view.bMin && changeView({ ...view, bMax })} />
           </div>
-          <button className="secondary" onClick={() => changeView(DEFAULT_VIEW)}>
-            Reset view
-          </button>
           <Slider label="Detail (iterations)" value={iterations} min={50} max={1500} step={50} onChange={setIterations} />
           <div className="swatches" role="radiogroup" aria-label="Colour scheme">
             {COLOR_SCHEMES.map((scheme, i) => (

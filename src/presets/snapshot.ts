@@ -1,4 +1,4 @@
-import { DEFAULT_INSTRUMENTS, DEFAULT_REVERB, instrumentsFromLegacy, sanitizeInstruments, sanitizeReverb, type InstrumentConfig, type ReverbSettings } from "../audio/mix";
+import { DEFAULT_REVERB, instrumentsFromLegacy, sanitizeInstruments, sanitizeReverb, type InstrumentConfig, type ReverbSettings } from "../audio/mix";
 import { SCALES, type ScaleName } from "../audio/scales";
 import { DEFAULT_VIEW, parseSequence, type Point, type View } from "../engine/lyapunov";
 
@@ -42,7 +42,8 @@ export const DEFAULT_SNAPSHOT: Snapshot = {
   root: 9, // A
   evolve: true,
   evolveSpeed: 0.4,
-  instruments: DEFAULT_INSTRUMENTS,
+  // A new session starts with none. (DEFAULT_INSTRUMENTS, the original four, is what a garden saved with no list, or by version 1, loads with.)
+  instruments: [],
   reverb: DEFAULT_REVERB,
 };
 

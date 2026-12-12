@@ -75,10 +75,12 @@ instrument, or one with its fader at Off, stops playing altogether rather than
 playing silently, so it frees its CPU (it also stops evolving while silent;
 the bass keeps track of its chord so melodies still follow it).
 
-**Instruments.** A garden starts with one of each type (bass, melody,
-percussion, texture), but you can have up to **8** in all, of any mix of types:
-the **+ Bass / + Melody / + Percussion / + Texture** buttons (and + Noise, + Pad and + Arpeggiator) under the rows add
-one while the music plays, and an instrument's settings have a name box and a
+**Instruments.** A new session starts with **none**: you build the garden with
+the **+ Bass / + Melody / + Percussion / + Texture** buttons (and + Noise,
++ Pad and + Arpeggiator) under the rows, which add one while the music plays,
+up to **8** in all, of any mix of types. (Gardens saved before instruments
+were a list still load with the original four: one each of bass, melody,
+percussion and texture.) and an instrument's settings have a name box and a
 **Remove** button, as does each row's **✕** (both ask first; you can remove all of them, default four included, and start from an empty garden). A removed instrument
 fades out at once. Each instrument has its own settings, and a melody has its
 own voice (waveform, octave, envelopes), so two melodies can sit in different
@@ -88,7 +90,7 @@ Any extra instrument has its own running orbit (or, for a bass, starts partway
 round the cycle), so it doesn't just double the original. The original
 percussion and texture follow the garden's shared rhythm orbit.
 
-There is a **Pad** type too, which isn't in the starting garden either: slow,
+There is a **Pad** type too, which slow,
 soft chords that follow the bass's harmony (see How it works). Its settings have a
 **Chord** setting: **Auto** (a triad that gains a seventh and then a ninth as
 chaos rises), **Open** (root, fifth and the root an octave below, wide and
@@ -96,7 +98,7 @@ hollow), **Triad**, **Seventh** or **Ninth**; and an Octave. If the garden has n
 bass, the garden supplies the chord changes itself, from the same attractor
 cycle, so pads and melodies still have a harmony to follow.
 
-The **Arpeggiator** type (also not in the starting garden) plays the bass's
+The **Arpeggiator** type plays the bass's
 current chord one note at a time, in a pattern. Its settings: **Pattern** (Up,
 Down, Up & down, Random, or **Auto**), **Rate** (¼ note, ⅛ note, 1/16 note, or
 **Auto**) and **Range** (1 to 3 octaves), as well as an Octave. On Auto, its
@@ -106,7 +108,7 @@ gets more chaotic the chord gains colour tones and the pattern gets a few more
 gaps; Structure makes it firmer and brighter. The "+ Arpeggiator" button adds
 one.
 
-There is a fifth type, **Noise**, which isn't in the starting garden: a bed of
+There is a fifth type, **Noise**: a bed of
 brown, pink or white noise whose brightness and level drift with its own orbit
 (see Instrument settings). Brown is a deep rumble, pink is natural like rain, and
 white is a bright hiss.
@@ -229,7 +231,7 @@ download the ones you want to keep.
 
 **Save** stores the current garden — fractal, view, colour scheme, listener
 position, musical settings, and every instrument's mixer and voice settings — in this browser, with a
-thumbnail. Click one to load it. **🔗** or **Copy link to this garden** copies a
+thumbnail. Click one to load it. Each saved garden has a **💾** button that, after asking, saves the current garden over it (keeping its name), a **🔗** and a **✕**. **New garden…** (also here, after asking) clears everything: no instruments and every setting back to its default (master volume, which is a listening preference, stays). It replaces the old Reset view button; choosing the Swallow preset still puts the view back. **🔗** or **Copy link to this garden** copies a
 link that opens the app with exactly that setup on any device. Master volume
 and layer mutes are left out: they're listening preferences, not part of the
 piece.
@@ -769,6 +771,16 @@ master volume → limiter → soft clipper → speakers
     up, down and up-and-down patterns play the expected notes at the chosen rate,
     and Auto changes bar by bar. Not yet auditioned by ear, so the sound (a soft
     triangle pluck), levels and default sends are a first guess.
+
+33. **A blank start, New garden and overwrite-save** — a new session now begins
+    with no instruments (the original four remain what a garden saved without
+    an instrument list loads with, so older gardens and links are unchanged).
+    **New garden…** in the Saved gardens section replaces the Fractal section's
+    Reset view and, after a confirmation, clears the instruments, mute and
+    solo and sets everything else to its default; each saved garden gained a
+    **💾** that overwrites it with the current garden after asking. Checked in
+    headless Edge: the blank start, the overwrite replacing the stored
+    instruments, and New leaving the saved gardens in place.
 
 ## Known limitations
 

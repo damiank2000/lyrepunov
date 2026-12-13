@@ -5,6 +5,7 @@ import { MelodyInstrument } from "./melody";
 import { NoiseInstrument } from "./noise";
 import { PadInstrument } from "./pad";
 import { PercussionInstrument } from "./percussion";
+import { SamplerInstrument } from "./sampler";
 import { TextureInstrument } from "./texture";
 import type { Bus, Host, Instrument } from "./types";
 
@@ -27,5 +28,7 @@ export function createInstrument(config: InstrumentConfig, bus: Bus, host: Host)
       return new PadInstrument(config, bus, host);
     case "arpeggiator":
       return new ArpeggiatorInstrument(config, bus, host);
+    case "sampler":
+      return new SamplerInstrument(config, bus, host);
   }
 }

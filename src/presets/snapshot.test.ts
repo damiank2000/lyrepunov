@@ -190,6 +190,13 @@ describe("instrument lists (version 2)", () => {
     expect(load([{ type: "bass", arp: { span: 3 } }])[0].arp).toBeUndefined();
   });
 
+  it("give samplers their settings, and fix invalid ones", () => {
+    const [a, b] = load([{ type: "sampler" }, { type: "sampler", sampler: { sample: "house", slices: 4, scramble: 0.2 } }]);
+    expect(a.sampler).toEqual({ sample: "boom-bap", slices: 8, scramble: 0.5, bars: 1 });
+    expect(b.sampler).toMatchObject({ sample: "house", slices: 4, scramble: 0.2 });
+    expect(load([{ type: "bass", sampler: { slices: 4 } }])[0].sampler).toBeUndefined();
+  });
+
   it("give pad instruments a chord setting, and fix invalid ones", () => {
     const [a, b, c] = load([{ type: "pad" }, { type: "pad", pad: { chord: "Cluster" } }, { type: "pad", pad: { chord: "Ninth" } }]);
     expect(a.pad).toEqual({ chord: "Auto" });

@@ -77,7 +77,7 @@ the bass keeps track of its chord so melodies still follow it).
 
 **Instruments.** A new session starts with **none**: you build the garden with
 the **+ Bass / + Melody / + Percussion / + Texture** buttons (and + Noise,
-+ Pad and + Arpeggiator) under the rows, which add one while the music plays,
++ Pad, + Arpeggiator and + Sampler) under the rows, which add one while the music plays,
 up to **8** in all, of any mix of types. (Gardens saved before instruments
 were a list still load with the original four: one each of bass, melody,
 percussion and texture.) and an instrument's settings have a name box and a
@@ -97,6 +97,25 @@ chaos rises), **Open** (root, fifth and the root an octave below, wide and
 hollow), **Triad**, **Seventh** or **Ninth**; and an Octave. If the garden has no
 bass, the garden supplies the chord changes itself, from the same attractor
 cycle, so pads and melodies still have a harmony to follow.
+
+The **Sampler** type plays slices of a loop. It comes with six drum breaks (boom
+bap, funk, four on the floor, breakbeat, half time and a two-bar roller), made
+in code when the page loads, so there is nothing to download. Its settings:
+**Sample** (a break, or your own), **Slices** (the loop cut into 4, 8 or 16
+equal parts) and **Scramble**. A slice plays at every slice length of the beat,
+and the loop is stretched so it always fits the garden's tempo. By default each
+slice is the one the loop itself would play, so you hear the break in order.
+The fractal takes over as the garden gets more chaotic: how often depends on
+**Scramble** and on chaos (0 keeps the loop in order; at 100% a stable region
+replaces about a third of the slices and a chaotic one all of them). What
+replaces a slice comes from where the listener is: in a stable region, the next
+value of the attractor's repeating cycle, so the substitutions fall into a
+pattern, and elsewhere the instrument's own running orbit. **Load your own
+sample…** takes any audio file the browser can play (up to 20 MB and 30
+seconds); say how many bars long it is (a guess is made) and it is stretched
+to fit that many bars. A loaded sample is kept for the session only, not in
+saved gardens or links: a garden that uses one loads with a break playing
+instead until you load the file again.
 
 The **Arpeggiator** type plays the bass's
 current chord one note at a time, in a pattern. Its settings: **Pattern** (Up,
@@ -271,6 +290,7 @@ settles into.
 | **Bass** | Loops the attractor cycle, mapped to scale degrees, so stable regions produce repeating bass lines on their own. In chaotic regions there is no cycle, so it holds the root |
 | **Melody** | Each note comes from the melody orbit's value. Structure limits leaps and pulls notes toward chord tones above the bass; Chaos widens leaps a little |
 | **Percussion** | Fires when the rhythm orbit crosses thresholds: rising through 0.5 → kick, big jumps → snare, rising through 0.8 → hat. In Melodic mode hits wait for their slot on the beat; in Free-form they fall loosely |
+| **Sampler** | A loop (a built-in break or your own) cut into 4, 8 or 16 slices, one played per slice length and stretched to the tempo. It plays the slice the loop itself would, and the more chaotic the region the more often it takes one from the fractal instead: the attractor's cycle in a stable region, its own running orbit elsewhere |
 | **Arpeggiator** | The pad's chord (so a triad, then a seventh and ninth as chaos rises) folded into one octave and repeated up through its range, played a note at a time in a pattern. With Pattern and Rate on Auto its orbit picks each bar's direction (down, up, up and down, random) and speed (quarter, eighth or sixteenth notes). A few gaps appear as chaos rises |
 | **Pad** | A slow chord built on the bass's current root (the scale's root, third and fifth stacked, then a seventh and ninth as chaos rises), voiced close together and held for at least a bar (half a bar when Melodic). When the chord changes, tones it shares with the last one keep sounding and only the others fade in and out, so it glides. Its filter opens and closes with its own orbit and brightens with chaos |
 | **Noise** | A noise bed through a low-pass filter. The instrument's own orbit sets the filter's cutoff (around a centre that depends on the colour) and a swell in level. Its light blinks on the beat so a steady bed still shows it is alive |
@@ -782,6 +802,20 @@ master volume → limiter → soft clipper → speakers
     headless Edge: the blank start, the overwrite replacing the stored
     instruments, and New leaving the saved gardens in place.
 
+34. **A Sampler instrument** — slices a loop into 4, 8 or 16 and plays them from
+    the fractal: the loop's own order in calm regions, the attractor's cycle or
+    the instrument's orbit as chaos rises. Comes with six synthesised drum
+    breaks (`breaks.ts`, so no files and no licensing) and can load your own
+    sample for the session. The slice choice and the break rendering are plain
+    functions with tests. Checked by rendering it offline in headless Edge (with
+    no scramble the 8- and 16-slice versions reproduce the loop at the tempo; the
+    scrambled ones differ; one with a custom sample that was not loaded plays a
+    break) and in the built app (a bad file gives an error; a loaded file shows
+    in the Sample list). Found on the way: Tone's source `onended` fires when
+    a stop is scheduled, which silenced every slice until the clean-up was
+    moved to a timer. The built-in breaks are my own simple drum synthesis and
+    have not been auditioned, so their sound is a first guess.
+
 ## Known limitations
 
 - **Offline needs one online visit first, per browser,** and the saved copy is only the app itself. Safari may clear it after a while without use. Installing on a phone has not been tried on a real device; it was checked in headless Edge only.
@@ -813,6 +847,7 @@ master volume → limiter → soft clipper → speakers
   for testing, so it isn't used. While measuring, the app's audio library
   briefly points at the offline context for about a second, which could in
   principle nudge a live note; none was heard or recorded.
+- **The sampler is not in the MIDI export** (a slice has no note), and a sample you load is not saved with a garden or link (see the Sampler description).
 - **Texture octave collapses at the top.** The grains are already high, so with
   the octave raised the notes that would pass the highest pitch worth playing
   (MIDI 108) are folded back down, and some share a pitch.
@@ -874,6 +909,9 @@ src/
     scales.ts          Scales and note mapping
     chords.ts          How the pad's chords are built and voiced from a root degree
     arpeggio.ts        The arpeggiator's note pool and pattern order
+    breaks.ts          The sampler's built-in drum breaks, synthesised in code
+    slicing.ts         How the sampler cuts a loop and chooses a slice
+    samples.ts         The sample a player loaded, kept for the session
     recording.ts       Records a take: WAV, compressed audio and MIDI together
     pcmCapture.ts      Audio worklet that captures uncompressed output for WAV
     wav.ts             WAV file writer

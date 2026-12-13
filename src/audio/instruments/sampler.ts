@@ -1,0 +1,115 @@
+import * as Tone from "tone";
+import type { Point, Sequence } from "../../engine/lyapunov";
+import { BREAKS, DEFAULT_BREAK, renderBreak } from "../breaks";
+import { DEFAULT_SAMPLER_VOICE } from "../mix";
+import { customSampleVersion, getCustomSample } from "../samples";
+import { chooseSlice, naturalSlice, stepsPerSlice } from "../slicing";
+import { InstrumentBase } from "./base";
+import type { ApplyContext, TickContext } from "./types";
+import { aim, lerp, startOrbit } from "./util";
+
+const RENDER_RATE = 44100;
+/** Fade at the start and end of each slice, so cutting into a loop doesn't click. */
+const FADE_IN = 0.002;
+const FADE_OUT = 0.012;
+
+/** Built-in breaks are made once per page and shared by every sampler. */
+const rendered = new Map<string, Float32Array>();
+function builtIn(id: string): Float32Array {
+  let data = rendered.get(id);
+  if (!data) rendered.set(id, (data = renderBreak(BREAKS.find((b) => b.id === id)!, RENDER_RATE)));
+  return data;
+}
+
+/**
+ * Plays slices of a loop. The loop is cut into 4, 8 or 16 equal slices and one plays on each slice-length of the beat.
+ * By default each is the one the loop itself would play; the fractal takes over more as the garden gets more chaotic,
+ * choosing from the attractor's cycle in stable regions and from its own running orbit elsewhere. The loop is stretched
+ * to fit the garden's tempo, so it always lines up with the beat.
+ */
+export class SamplerInstrument extends InstrumentBase {
+  readonly type = "sampler" as const;
+  private orbit = startOrbit(this.config.id, "sampler");
+  private count = 0;
+  private buffer: AudioBuffer | undefined;
+  /** What `buffer` was made from, to know when it is out of date. */
+  private builtFor = "";
+  /** The loop's length in bars: a break's own, or the voice's setting for your own sample. */
+  private bars = 1;
+
+  private get voice() {
+    return this.config.sampler ?? DEFAULT_SAMPLER_VOICE;
+  }
+
+  // Free-form: a soft bed. Melodic: forward, like the percussion.
+  protected baseDb(structure: number) {
+    return lerp(-16, -9, structure);
+  }
+
+  setListener(p: Point, seq: Sequence) {
+    aim(this.orbit, p, seq);
+  }
+
+  /** Makes the buffer for the chosen sample if it isn't already the one in use. */
+  private ensureBuffer() {
+    const { sample, bars } = this.voice;
+    const mine = sample === "custom" ? getCustomSample() : null;
+    const key = mine ? `custom:${customSampleVersion()}` : `break:${sample === "custom" ? DEFAULT_BREAK : sample}`;
+    if (key === this.builtFor && this.buffer) return;
+    this.builtFor = key;
+    let data: Float32Array;
+    let rate = RENDER_RATE;
+    if (mine) {
+      data = mine.data;
+      rate = mine.sampleRate;
+      this.bars = bars;
+    } else {
+      const id = sample === "custom" ? DEFAULT_BREAK : sample;
+      data = builtIn(id);
+      this.bars = BREAKS.find((b) => b.id === id)?.bars ?? 1;
+    }
+    const buffer = Tone.getContext().createBuffer(1, data.length, rate);
+    buffer.copyToChannel(data, 0);
+    this.buffer = buffer;
+  }
+
+  protected applyVoice(_a: ApplyContext) {
+    this.ensureBuffer();
+  }
+
+  start() {}
+  stop() {}
+  protected disposeVoice() {}
+
+  protected play({ time, step, sixteenth, chaosAmount, cycle }: TickContext) {
+    // Stepped even while silent, so it keeps its place
+    const x = this.orbit.step();
+    if (this.silent) return;
+    this.ensureBuffer();
+    const buffer = this.buffer;
+    if (!buffer) return;
+    const { slices, scramble } = this.voice;
+    const length = stepsPerSlice(this.bars, slices);
+    if (step % length !== 0) return;
+    const slice = chooseSlice({
+      natural: naturalSlice(step, this.bars, slices),
+      slices,
+      scramble,
+      chaosAmount,
+      x,
+      cycle,
+      count: this.count,
+      random: Math.random(),
+    });
+    this.count++;
+    // Stretched so the whole loop fills `bars` bars at the garden's tempo
+    const rate = buffer.duration / (this.bars * 16 * sixteenth);
+    const source = new Tone.ToneBufferSource({ url: buffer, playbackRate: rate, fadeIn: FADE_IN, fadeOut: FADE_OUT });
+    source.connect(this.channel.input);
+    const velocity = 0.75 + 0.25 * x;
+    source.start(time, (slice * buffer.duration) / slices, length * sixteenth, velocity);
+    // (Tone's onended fires when the stop is scheduled, not when it happens, so it can't be used to clean up)
+    setTimeout(() => source.dispose(), Math.max(0, time - Tone.now() + length * sixteenth + FADE_OUT + 0.25) * 1000);
+    this.host.flash(this.id, time);
+  }
+}

@@ -1,13 +1,16 @@
+import { BREAK_IDS, DEFAULT_BREAK } from "./breaks";
+import { LOOP_BARS, SLICE_COUNTS, type LoopBars, type SliceCount } from "./slicing";
+
 /** Per-layer mixer and melody voice settings. Pure data, shared by the audio engine, UI and saved gardens. */
 
 /** The kinds of instrument. (Named Layer from when these were four fixed layers.) */
-export type Layer = "bass" | "melody" | "percussion" | "texture" | "noise" | "pad" | "arpeggiator";
-export const LAYERS: Layer[] = ["bass", "melody", "percussion", "texture", "noise", "pad", "arpeggiator"];
+export type Layer = "bass" | "melody" | "percussion" | "texture" | "noise" | "pad" | "arpeggiator" | "sampler";
+export const LAYERS: Layer[] = ["bass", "melody", "percussion", "texture", "noise", "pad", "arpeggiator", "sampler"];
 /** The four that every garden had before instruments were a list; version 1 gardens hold exactly these. */
-export type LegacyLayer = Exclude<Layer, "noise" | "pad" | "arpeggiator">;
+export type LegacyLayer = Exclude<Layer, "noise" | "pad" | "arpeggiator" | "sampler">;
 export const LEGACY_LAYERS: LegacyLayer[] = ["bass", "melody", "percussion", "texture"];
 /** What each type is called by default. */
-export const LAYER_LABELS: Record<Layer, string> = { bass: "Bass", melody: "Melody", percussion: "Percussion", texture: "Texture", noise: "Noise", pad: "Pad", arpeggiator: "Arpeggiator" };
+export const LAYER_LABELS: Record<Layer, string> = { bass: "Bass", melody: "Melody", percussion: "Percussion", texture: "Texture", noise: "Noise", pad: "Pad", arpeggiator: "Arpeggiator", sampler: "Sampler" };
 
 export const EFFECT_TYPES = ["Chorus", "Phaser", "Distortion", "Bitcrusher", "Filter sweep", "Auto-pan", "Volume sweep", "Delay"] as const;
 export type EffectType = (typeof EFFECT_TYPES)[number];
@@ -156,6 +159,7 @@ export const DEFAULT_MIX: Record<Layer, ChannelMix> = {
   noise: { ...flat, reverb: 0.3 },
   pad: { ...flat, reverb: 0.55, delay: 0.1 },
   arpeggiator: { ...flat, reverb: 0.35, delay: 0.35 },
+  sampler: { ...flat, reverb: 0.15, delay: 0.05 },
 };
 
 export const NOISE_COLORS = ["Brown", "Pink", "White"] as const;
@@ -208,6 +212,19 @@ export interface ArpVoice {
   span: number;
 }
 export const DEFAULT_ARP_VOICE: ArpVoice = { pattern: "Auto", rate: "Auto", span: 2 };
+
+/** The sampler's sound. */
+export interface SamplerVoice {
+  /** A built-in break's id, or "custom" for the sample the player loaded (which is not saved: see samples.ts). */
+  sample: string;
+  /** How many slices the loop is cut into. */
+  slices: SliceCount;
+  /** 0..1: how readily the fractal replaces the loop's own order. */
+  scramble: number;
+  /** The length of a custom sample in bars. (A built-in break has its own.) */
+  bars: LoopBars;
+}
+export const DEFAULT_SAMPLER_VOICE: SamplerVoice = { sample: DEFAULT_BREAK, slices: 8, scramble: 0.5, bars: 1 };
 
 export const OCTAVE_RANGE = [-2, 2] as const;
 
@@ -380,6 +397,17 @@ export function sanitizeArpVoice(data: unknown): ArpVoice {
   };
 }
 
+export function sanitizeSamplerVoice(data: unknown): SamplerVoice {
+  const o = obj(data);
+  const d = DEFAULT_SAMPLER_VOICE;
+  return {
+    sample: o.sample === "custom" || (typeof o.sample === "string" && BREAK_IDS.includes(o.sample)) ? (o.sample as string) : d.sample,
+    slices: oneOf(SLICE_COUNTS, o.slices, d.slices),
+    scramble: num(o.scramble, 0, 1, d.scramble),
+    bars: oneOf(LOOP_BARS, o.bars, d.bars),
+  };
+}
+
 export function sanitizePadVoice(data: unknown): PadVoice {
   return { chord: oneOf(PAD_CHORDS, obj(data).chord, DEFAULT_PAD_VOICE.chord) };
 }
@@ -429,6 +457,8 @@ export interface InstrumentConfig {
   pad?: PadVoice;
   /** Arpeggiator instruments only. */
   arp?: ArpVoice;
+  /** Sampler instruments only. */
+  sampler?: SamplerVoice;
 }
 
 export const MAX_NAME_LENGTH = 24;
@@ -448,6 +478,7 @@ export function newInstrument(type: Layer, id: string, name = LAYER_LABELS[type]
     ...(type === "texture" ? { texture: DEFAULT_TEXTURE_VOICE } : {}),
     ...(type === "pad" ? { pad: DEFAULT_PAD_VOICE } : {}),
     ...(type === "arpeggiator" ? { arp: DEFAULT_ARP_VOICE } : {}),
+    ...(type === "sampler" ? { sampler: DEFAULT_SAMPLER_VOICE } : {}),
   };
 }
 
@@ -512,6 +543,7 @@ export function sanitizeInstruments(data: unknown): InstrumentConfig[] {
       ...(type === "texture" ? { texture: sanitizeTextureVoice(o.texture) } : {}),
       ...(type === "pad" ? { pad: sanitizePadVoice(o.pad) } : {}),
       ...(type === "arpeggiator" ? { arp: sanitizeArpVoice(o.arp) } : {}),
+      ...(type === "sampler" ? { sampler: sanitizeSamplerVoice(o.sampler) } : {}),
     });
   }
   return out.length ? out : DEFAULT_INSTRUMENTS;

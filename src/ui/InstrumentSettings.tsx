@@ -1,3 +1,8 @@
+import * as Tone from "tone";
+import { useState } from "react";
+import { BREAKS } from "../audio/breaks";
+import { getCustomSample, guessBars, MAX_SAMPLE_SECONDS, setCustomSample, toMono } from "../audio/samples";
+import { LOOP_BARS, SLICE_COUNTS, type LoopBars, type SliceCount } from "../audio/slicing";
 import {
   cutoffToFrequency,
   defaultEffect,
@@ -15,6 +20,8 @@ import {
   DEFAULT_MELODY_VOICE,
   DEFAULT_MIX,
   DEFAULT_NOISE_VOICE,
+  DEFAULT_SAMPLER_VOICE,
+  type SamplerVoice,
   DEFAULT_ARP_VOICE,
   ARP_PATTERNS,
   ARP_RATES,
@@ -49,6 +56,9 @@ import {
 } from "../audio/mix";
 import { EnvelopeGraph } from "./EnvelopeGraph";
 import { Select, Slider } from "./controls";
+
+/** The biggest sample file accepted. */
+const MAX_SAMPLE_BYTES = 20 * 1024 * 1024;
 
 const FILTER_LABELS: Record<FilterType, string> = { lowpass: "Low-pass", highpass: "High-pass", bandpass: "Band-pass" };
 
@@ -98,6 +108,25 @@ export function InstrumentSettings({ inst, structure, onRemove, canMoveUp, canMo
   const isNoise = layer === "noise";
   const isPad = layer === "pad";
   const isArp = layer === "arpeggiator";
+  const isSampler = layer === "sampler";
+  const sampler = inst.sampler ?? DEFAULT_SAMPLER_VOICE;
+  const setSampler = (patch: Partial<SamplerVoice>) => onChange({ ...inst, sampler: { ...sampler, ...patch } });
+  const [sampleStatus, setSampleStatus] = useState<{ text: string; error?: boolean } | null>(null);
+  const customSample = getCustomSample();
+  const loadSample = async (file: File) => {
+    setSampleStatus({ text: "Loading…" });
+    try {
+      if (file.size > MAX_SAMPLE_BYTES) throw new Error("That file is too big (20 MB at most).");
+      const decoded = await Tone.getContext().decodeAudioData(await file.arrayBuffer());
+      if (decoded.duration > MAX_SAMPLE_SECONDS) throw new Error(`That sample is too long (${MAX_SAMPLE_SECONDS} seconds at most).`);
+      const channels = Array.from({ length: decoded.numberOfChannels }, (_, c) => decoded.getChannelData(c));
+      setCustomSample({ name: file.name, data: toMono(channels), sampleRate: decoded.sampleRate });
+      setSampleStatus(null);
+      setSampler({ sample: "custom", bars: guessBars(decoded.duration) });
+    } catch (e) {
+      setSampleStatus({ text: e instanceof Error && e.message.startsWith("That") ? e.message : "That file couldn't be read as audio.", error: true });
+    }
+  };
   const arp = inst.arp ?? DEFAULT_ARP_VOICE;
   const setArp = (patch: Partial<ArpVoice>) => onChange({ ...inst, arp: { ...arp, ...patch } });
   const isTexture = layer === "texture";
@@ -113,6 +142,7 @@ export function InstrumentSettings({ inst, structure, onRemove, canMoveUp, canMo
     (isNoise && !sameAs(noise, DEFAULT_NOISE_VOICE)) ||
     (isPad && !sameAs(pad, DEFAULT_PAD_VOICE)) ||
     (isArp && !sameAs(arp, DEFAULT_ARP_VOICE)) ||
+    (isSampler && !sameAs(sampler, DEFAULT_SAMPLER_VOICE)) ||
     (isTexture && !sameAs(texture, DEFAULT_TEXTURE_VOICE)) ||
     inst.structure !== 0 ||
     inst.timing !== 0 ||
@@ -129,6 +159,7 @@ export function InstrumentSettings({ inst, structure, onRemove, canMoveUp, canMo
       ...(isTexture ? { texture: DEFAULT_TEXTURE_VOICE } : {}),
       ...(isPad ? { pad: DEFAULT_PAD_VOICE } : {}),
       ...(isArp ? { arp: DEFAULT_ARP_VOICE } : {}),
+      ...(isSampler ? { sampler: DEFAULT_SAMPLER_VOICE } : {}),
     });
   return (
           <div className="strip-body">
@@ -194,6 +225,62 @@ export function InstrumentSettings({ inst, structure, onRemove, canMoveUp, canMo
               onChange={(chord) => setPad({ chord })}
             />
             <p className="hint">Follows the bass's chord (or the garden's, with no bass). A chord holds for at least a bar.</p>
+          </fieldset>
+        )}
+
+        {isSampler && (
+          <fieldset className="strip-group">
+            <legend>Sampler</legend>
+            <Select
+              label="Sample"
+              value={sampler.sample}
+              options={[
+                ...BREAKS.map((b) => ({ value: b.id, label: b.label })),
+                ...(customSample || sampler.sample === "custom" ? [{ value: "custom", label: customSample ? `Your sample: ${customSample.name}` : "Your sample (not loaded)" }] : []),
+              ]}
+              onChange={(sample) => setSampler({ sample })}
+            />
+            <label className="secondary file-button" title="Load an audio file (wav, mp3, ogg…) of a loop, 30 seconds at most">
+              Load your own sample…
+              <input
+                type="file"
+                accept="audio/*"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) loadSample(file);
+                }}
+              />
+            </label>
+            {sampleStatus && <p className={`hint${sampleStatus.error ? " error" : ""}`}>{sampleStatus.text}</p>}
+            {sampler.sample === "custom" && !customSample && (
+              <p className="hint">Your sample isn't loaded in this session (samples aren't saved with gardens), so the {BREAKS[0].label.split(" (")[0]} break plays instead. Load it again to hear it.</p>
+            )}
+            {sampler.sample === "custom" && customSample && (
+              <Select
+                label="Length of the sample"
+                value={sampler.bars}
+                options={LOOP_BARS.map((b) => ({ value: b as LoopBars, label: `${b} bar${b === 1 ? "" : "s"}` }))}
+                onChange={(bars) => setSampler({ bars })}
+              />
+            )}
+            <Select
+              label="Slices"
+              value={sampler.slices}
+              options={SLICE_COUNTS.map((n) => ({ value: n as SliceCount, label: `${n} slices` }))}
+              onChange={(slices) => setSampler({ slices })}
+            />
+            <Slider
+              label="Scramble"
+              value={sampler.scramble}
+              min={0}
+              max={1}
+              step={0.01}
+              format={(v) => (v === 0 ? "In order" : pct(v))}
+              ends={["In order", "Fractal"]}
+              hint="How often the fractal replaces the loop's own slice: more as the garden gets more chaotic"
+              onChange={(scramble) => setSampler({ scramble })}
+            />
           </fieldset>
         )}
 

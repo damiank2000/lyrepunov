@@ -869,6 +869,9 @@ input:focus-visible {
 .layer-arpeggiator {
   --c: var(--arp, #5fd0c0);
 }
+.layer-sampler {
+  --c: var(--sampler, #e88fb4);
+}
 
 .solo,
 .mute,

@@ -11,6 +11,7 @@ import { LoadMeter } from "./ui/LoadMeter";
 import { NumberField, Section, Select, Slider } from "./ui/controls";
 import { RecorderPanel } from "./ui/RecorderPanel";
 import { SavedPanel } from "./ui/SavedPanel";
+import { useKeepAwakeChoice, useWakeLock, wakeLockSupported } from "./ui/wakeLock";
 import { DEFAULT_SNAPSHOT, snapshotFromHash, type Snapshot } from "./presets/snapshot";
 import { renderThumbnail } from "./render/thumbnail";
 
@@ -96,6 +97,9 @@ export function App() {
   const [evolve, setEvolve] = useState(INITIAL.evolve);
   const [evolveSpeed, setEvolveSpeed] = useState(INITIAL.evolveSpeed);
   const [playing, setPlaying] = useState(false);
+  // Stops the screen sleeping (and with it, on most phones, the music) while playing
+  const [keepAwake, setKeepAwake] = useKeepAwakeChoice();
+  useWakeLock(playing && keepAwake);
   const [readout, setReadout] = useState({ a: INITIAL.listener.a, b: INITIAL.listener.b, lambda: 0, period: 0 });
   const canvas = useRef<FractalHandle>(null);
 
@@ -411,6 +415,14 @@ export function App() {
               }
             }}
           />
+          {wakeLockSupported() ? (
+            <label className="check" title="Stops the screen from turning off or locking while the music plays">
+              <input type="checkbox" checked={keepAwake} onChange={(e) => setKeepAwake(e.target.checked)} />
+              Keep the screen on while playing
+            </label>
+          ) : (
+            <p className="hint">This browser can't keep the screen on, so the phone may lock and stop the music.</p>
+          )}
           {buffer !== INITIAL_BUFFER && <p className="hint">Reload the page to use the new buffer.</p>}
         </Section>
 

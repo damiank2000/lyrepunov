@@ -60,6 +60,7 @@ instrument's own settings are not a section: they open under its row, below.)
 | **Scale** and **Key** | Every pitched note is drawn from this scale |
 | **Volume** | Master level |
 | **Reverb** (own section) | The shared reverb. **Level** (−12 to +12 dB; the middle is the old sound), **Size** (tail length, 1–12 s) and **Damping** (darkens the tail). Saved in gardens. Each instrument's own *Reverb send* still sets how much of it goes in |
+| **Keep the screen on while playing** | Stops the screen from turning off or locking while music plays, using the browser's Screen Wake Lock. On by default and remembered on this device. In a browser without it the checkbox is replaced by a note |
 | **Audio quality** | **Standard**, or **Light** for phones and busy computers: a reverb tail 0.45× as long (2 s instead of 4.5 s at the default size), fewer simultaneous voices, and a cheaper output stage. The choice is remembered on this device, not saved in gardens |
 | **Evolution** | Whether the listener wanders while playing, and how fast |
 
@@ -822,6 +823,15 @@ master volume → limiter → soft clipper → speakers
     the dot's centre (outside the old area) now picks the handle up without
     the value jumping, and dragging moves it. Not tried on a real touch screen.
 
+36. **Keep the screen on while playing** — a checkbox in Music (on by default,
+    remembered per device) that holds a Screen Wake Lock while the music plays,
+    asks again when the page comes back into view, and lets go on Stop or when
+    switched off. Checked in headless Edge with a stand-in for the browser's
+    wake lock: requested on Play, released on Stop and when switched off
+    mid-play, requested again when switched back on. Not tried on a real
+    phone, and the re-request after leaving and returning to the page is
+    untested.
+
 ## Known limitations
 
 - **Offline needs one online visit first, per browser,** and the saved copy is only the app itself. Safari may clear it after a while without use. Installing on a phone has not been tried on a real device; it was checked in headless Edge only.
@@ -853,6 +863,7 @@ master volume → limiter → soft clipper → speakers
   for testing, so it isn't used. While measuring, the app's audio library
   briefly points at the offline context for about a second, which could in
   principle nudge a live note; none was heard or recorded.
+- **Keeping the screen on doesn't keep the music going when you lock the phone yourself or switch apps.** Most phones pause web audio then (iPhone Safari always does); that would need a lock-screen media control and a silent-audio workaround, which are not built.
 - **The sampler is not in the MIDI export** (a slice has no note), and a sample you load is not saved with a garden or link (see the Sampler description).
 - **Texture octave collapses at the top.** The grains are already high, so with
   the octave raised the notes that would pass the highest pitch worth playing
@@ -928,7 +939,8 @@ src/
     storage.ts         Browser storage, export and import for saved gardens
   ui/                  React panels: controls, instrument rows (LayerControls), instrument settings, load meter,
                        envelope graph, recorder, saved gardens,
-                       and sections.ts (which panel sections start open, and remembering the choice)
+                       sections.ts (which panel sections start open, and remembering the choice)
+                       and wakeLock.ts (keeping the screen on while playing)
   App.tsx              Wires the fractal, listener, engine and panels together
 ```
 

@@ -634,7 +634,7 @@ body {
   --f: 0;
   --fill: var(--accent);
   position: relative;
-  height: 28px;
+  height: 40px;
   width: 100%;
   cursor: pointer;
   /* A swipe up or down scrolls the page; only the handle (below) claims the touch */
@@ -649,7 +649,7 @@ body {
   position: absolute;
   left: 4px;
   right: 4px;
-  top: 12px;
+  top: 18px;
   height: 4px;
   border-radius: 2px;
   background: var(--border);
@@ -658,19 +658,19 @@ body {
 .range-fill {
   position: absolute;
   left: 4px;
-  top: 12px;
+  top: 18px;
   height: 4px;
   border-radius: 2px;
   background: var(--fill);
-  width: calc(16px + var(--f) * (100% - 32px) - 4px);
+  width: calc(24px + var(--f) * (100% - 48px) - 4px);
 }
 
 .range-thumb {
   position: absolute;
   top: 0;
-  left: calc(var(--f) * (100% - 32px));
-  width: 32px;
-  height: 28px;
+  left: calc(var(--f) * (100% - 48px));
+  width: 48px;
+  height: 40px;
   touch-action: none;
   cursor: grab;
 }
@@ -678,13 +678,25 @@ body {
 .range-thumb::after {
   content: "";
   position: absolute;
-  left: 7px;
-  top: 5px;
-  width: 18px;
-  height: 18px;
+  left: 13px;
+  top: 9px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   background: var(--fill);
   box-shadow: 0 0 0 2px var(--panel);
+  transition: box-shadow 0.12s;
+}
+
+/* A halo shows how far the handle reaches, and that it has been found */
+.range-thumb:hover::after,
+.range:focus-visible .range-thumb::after {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 8px color-mix(in srgb, var(--fill) 30%, transparent);
+}
+.range-thumb:active {
+  cursor: grabbing;
 }
 
 .range:focus-visible {

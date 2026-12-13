@@ -61,7 +61,7 @@ export function Slider({ label, value, min, max, step = 1, format = String, ends
 }
 
 /** The width of the handle's grab area, in px. It matches the CSS. */
-const THUMB_PX = 32;
+const THUMB_PX = 48;
 
 /** The slider value for a position along the track (0..1), snapped to `step` and kept in range. */
 export function rangeValue(fraction: number, min: number, max: number, step: number) {

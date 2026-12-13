@@ -331,7 +331,7 @@ master volume → limiter → soft clipper → speakers
 - **A custom slider, not the browser's.** The built-in one jumps to wherever a
   finger lands, so scrolling past it on a phone changed values by accident, and
   its behaviour can't be adjusted. The custom one only reacts to touches on its
-  handle and leaves vertical swipes to the page. Cost: it needs its own keyboard
+  handle and leaves vertical swipes to the page. The handle's grab area is 48 × 40 px around a 22 px dot, and a halo shows on hover and focus, so it is easy to find. Cost: it needs its own keyboard
   and screen-reader support, which is added.
 - **Structure spans both ambient and rhythmic music**, rather than the app
   committing to one style.
@@ -815,6 +815,12 @@ master volume → limiter → soft clipper → speakers
     a stop is scheduled, which silenced every slice until the clean-up was
     moved to a timer. The built-in breaks are my own simple drum synthesis and
     have not been auditioned, so their sound is a first guess.
+
+35. **Easier-to-grab slider handles** — the grab area around each handle grew
+    from 32 × 28 px to 48 × 40 px, the dot from 18 to 22 px, and a halo shows on
+    hover and focus. Checked in headless Edge: a press 20 px to either side of
+    the dot's centre (outside the old area) now picks the handle up without
+    the value jumping, and dragging moves it. Not tried on a real touch screen.
 
 ## Known limitations
 

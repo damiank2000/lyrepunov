@@ -12,7 +12,8 @@ import { NumberField, Section, Select, Slider } from "./ui/controls";
 import { RecorderPanel } from "./ui/RecorderPanel";
 import { SavedPanel } from "./ui/SavedPanel";
 import { useKeepAwakeChoice, useWakeLock, wakeLockSupported } from "./ui/wakeLock";
-import { DEFAULT_SNAPSHOT, snapshotFromHash, type Snapshot } from "./presets/snapshot";
+import { restoreSamples } from "./audio/sampleLoader";
+import { DEFAULT_SNAPSHOT, snapshotFromHash, snapshotSampleIds, type Snapshot } from "./presets/snapshot";
 import { renderThumbnail } from "./render/thumbnail";
 
 const PRESETS: { name: string; sequence: string; view: View }[] = [
@@ -136,6 +137,8 @@ export function App() {
     return { ...settings, muted };
   }, [settings, solo]);
   useEffect(() => garden.update(gardenSettings), [garden, gardenSettings]);
+  // A garden opened from a link may use a sample this browser has kept
+  useEffect(() => void restoreSamples(snapshotSampleIds(INITIAL)), []);
   useEffect(() => {
     try {
       localStorage.setItem(QUALITY_KEY, settings.quality);
@@ -251,6 +254,7 @@ export function App() {
     );
 
   const loadSnapshot = (s: Snapshot) => {
+    void restoreSamples(snapshotSampleIds(s));
     onSequenceText(s.sequence);
     setView(s.view);
     setIterations(s.iterations);

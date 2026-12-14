@@ -120,9 +120,14 @@ attractor's cycle, so the reversals repeat in a pattern) is compared with a
 chance that is Reverse times the same chaos weighting (30% to 100%). **Load your own
 sample…** takes any audio file the browser can play (up to 20 MB and 30
 seconds); say how many bars long it is (a guess is made) and it is stretched
-to fit that many bars. A loaded sample is kept for the session only, not in
-saved gardens or links: a garden that uses one loads with a break playing
-instead until you load the file again.
+to fit that many bars. The file is kept in this browser's own database
+(IndexedDB), so it is still there next time, and a garden remembers the sample
+by a code made from the file's contents plus its name. Load a garden that uses
+one and it is brought back automatically. A browser that doesn't have it (a
+link opened on another device, or the data cleared) plays a break instead and
+says which file is missing; load the file again, or import an export file that
+carries it. The samples being kept are listed in Saved gardens, each with a ✕
+to delete it (deleting a garden leaves its sample alone).
 
 The **Arpeggiator** type plays the bass's
 current chord one note at a time, in a pattern. Its settings: **Pattern** (Up,
@@ -265,7 +270,10 @@ piece.
 **Export all** downloads every saved garden (with thumbnails) as a JSON file,
 for backup or to move them to another browser or device. **Import…** adds the
 gardens from such a file; ones already present are skipped, and a file that
-isn't an export is rejected.
+isn't an export is rejected. Samples used by the gardens travel inside the file
+too (the audio, so the file can be large), and Import… puts them back in this
+browser: that is how to move a garden and its sample to another device. Share
+links carry only the sample's code, not the audio.
 
 ### Install and offline use
 
@@ -847,6 +855,17 @@ master volume → limiter → soft clipper → speakers
     regions) falls below Reverse × (0.3 + 0.7 × chaos). The choice is unit-tested;
     the playback itself (a reversed copy of the loop, slice mirrored) has not been rendered or listened to.
 
+39. **Samples that last** — a loaded sample's file is kept in IndexedDB under an
+    id made from its contents, gardens (and share links) remember that id and
+    the file name, a garden restores its sample when loaded, a list in Saved
+    gardens shows and deletes them, and **Export all** / **Import…** carry the
+    audio inside the file. Checked in headless Edge against the built app:
+    load a WAV (stored, listed), save, export (the file holds it), delete it,
+    reload (garden says not loaded), import (kept again), load the garden
+    (restored), and after another reload (restored from the browser). The
+    helpers (ids, base64, export parsing) are unit-tested. Not tried on a
+    phone or Safari.
+
 ## Known limitations
 
 - **Offline needs one online visit first, per browser,** and the saved copy is only the app itself. Safari may clear it after a while without use. Installing on a phone has not been tried on a real device; it was checked in headless Edge only.
@@ -879,7 +898,7 @@ master volume → limiter → soft clipper → speakers
   briefly points at the offline context for about a second, which could in
   principle nudge a live note; none was heard or recorded.
 - **Keeping the screen on doesn't keep the music going when you lock the phone yourself or switch apps.** Most phones pause web audio then (iPhone Safari always does); that would need a lock-screen media control and a silent-audio workaround, which are not built.
-- **The sampler is not in the MIDI export** (a slice has no note), and a sample you load is not saved with a garden or link (see the Sampler description).
+- **The sampler is not in the MIDI export** (a slice has no note). A sample is kept in the browser that loaded it (and in export files), not in share links, and a browser may clear it (Safari after a few weeks unused, or "clear site data").
 - **Texture octave collapses at the top.** The grains are already high, so with
   the octave raised the notes that would pass the highest pitch worth playing
   (MIDI 108) are folded back down, and some share a pitch.
@@ -943,7 +962,9 @@ src/
     arpeggio.ts        The arpeggiator's note pool and pattern order
     breaks.ts          The sampler's built-in drum breaks, synthesised in code
     slicing.ts         How the sampler cuts a loop and chooses a slice
-    samples.ts         The sample a player loaded, kept for the session
+    samples.ts         Loaded samples in memory, their ids, base64
+    sampleStore.ts     Keeps the sample files in IndexedDB
+    sampleLoader.ts    Decodes a sample file; brings kept samples back
     recording.ts       Records a take: WAV, compressed audio and MIDI together
     pcmCapture.ts      Audio worklet that captures uncompressed output for WAV
     wav.ts             WAV file writer

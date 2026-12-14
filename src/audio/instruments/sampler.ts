@@ -2,7 +2,7 @@ import * as Tone from "tone";
 import type { Point, Sequence } from "../../engine/lyapunov";
 import { BREAKS, DEFAULT_BREAK, renderBreak } from "../breaks";
 import { DEFAULT_SAMPLER_VOICE } from "../mix";
-import { customSampleVersion, getCustomSample } from "../samples";
+import { getSample } from "../samples";
 import { chooseSlice, naturalSlice, shouldReverse, stepsPerSlice } from "../slicing";
 import { InstrumentBase } from "./base";
 import type { ApplyContext, TickContext } from "./types";
@@ -57,9 +57,9 @@ export class SamplerInstrument extends InstrumentBase {
 
   /** Makes the buffer for the chosen sample if it isn't already the one in use. */
   private ensureBuffer() {
-    const { sample, bars } = this.voice;
-    const mine = sample === "custom" ? getCustomSample() : null;
-    const key = mine ? `custom:${customSampleVersion()}` : `break:${sample === "custom" ? DEFAULT_BREAK : sample}`;
+    const { sample, bars, customId } = this.voice;
+    const mine = sample === "custom" ? getSample(customId) : null;
+    const key = mine ? `custom:${customId}` : `break:${sample === "custom" ? DEFAULT_BREAK : sample}`;
     if (key === this.builtFor && this.buffer) return;
     this.builtFor = key;
     let data: Float32Array;

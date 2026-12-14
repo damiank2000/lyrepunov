@@ -1,3 +1,4 @@
+import { base64ToBytes, bytesToBase64, isSampleId, MAX_SAMPLE_BYTES } from "../audio/samples";
 import { sanitizeSnapshot, type Snapshot } from "./snapshot";
 
 export interface SavedGarden {
@@ -49,8 +50,38 @@ export function storeSaved(list: SavedGarden[], storage: Storage | undefined = g
 }
 
 /** The contents of an export file: every saved garden, thumbnails included. */
-export function exportSaved(list: SavedGarden[], now = Date.now()): string {
-  return JSON.stringify({ kind: EXPORT_KIND, version: 1, exportedAt: now, gardens: list }, null, 1);
+export function exportSaved(list: SavedGarden[], now = Date.now(), samples: ExportedSample[] = []): string {
+  const kept = Object.fromEntries(samples.map((s) => [s.id, { name: s.name, type: s.type, data: bytesToBase64(s.bytes) }]));
+  return JSON.stringify({ kind: EXPORT_KIND, version: 1, exportedAt: now, gardens: list, ...(samples.length ? { samples: kept } : {}) }, null, 1);
+}
+
+/** A sample file travelling in an export. */
+export interface ExportedSample {
+  id: string;
+  name: string;
+  type: string;
+  bytes: Uint8Array;
+}
+
+/** The sample files in an export file (none if it has none, or isn't an export). */
+export function parseExportSamples(text: string): ExportedSample[] {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return [];
+  }
+  const raw = (data as { samples?: unknown } | null)?.samples;
+  if (typeof raw !== "object" || raw === null || Array.isArray(data)) return [];
+  const out: ExportedSample[] = [];
+  for (const [id, v] of Object.entries(raw)) {
+    const o = v as { name?: unknown; type?: unknown; data?: unknown };
+    if (!isSampleId(id) || typeof o?.data !== "string") continue;
+    const bytes = base64ToBytes(o.data);
+    if (!bytes || bytes.length === 0 || bytes.length > MAX_SAMPLE_BYTES) continue;
+    out.push({ id, name: typeof o.name === "string" ? o.name.slice(0, 80) : "sample", type: typeof o.type === "string" ? o.type.slice(0, 60) : "", bytes });
+  }
+  return out;
 }
 
 /**

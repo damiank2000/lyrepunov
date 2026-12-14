@@ -47,6 +47,11 @@ export const DEFAULT_SNAPSHOT: Snapshot = {
   reverb: DEFAULT_REVERB,
 };
 
+/** The ids of the samples a garden's samplers use. */
+export function snapshotSampleIds(s: Snapshot): string[] {
+  return s.instruments.flatMap((i) => (i.sampler?.sample === "custom" && i.sampler.customId ? [i.sampler.customId] : []));
+}
+
 type Obj = Record<string, unknown>;
 
 const num = (o: Obj, key: string, min: number, max: number, fallback: number) => {

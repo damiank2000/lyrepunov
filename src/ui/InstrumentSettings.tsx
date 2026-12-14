@@ -1,7 +1,8 @@
-import * as Tone from "tone";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { BREAKS } from "../audio/breaks";
-import { getCustomSample, guessBars, MAX_SAMPLE_SECONDS, setCustomSample, toMono } from "../audio/samples";
+import { decodeSample } from "../audio/sampleLoader";
+import { storeSample } from "../audio/sampleStore";
+import { getSample, guessBars, MAX_SAMPLE_BYTES, putSample, sampleBankVersion, sampleId, subscribeSamples } from "../audio/samples";
 import { LOOP_BARS, SLICE_COUNTS, type LoopBars, type SliceCount } from "../audio/slicing";
 import {
   cutoffToFrequency,
@@ -58,7 +59,6 @@ import { EnvelopeGraph } from "./EnvelopeGraph";
 import { Select, Slider } from "./controls";
 
 /** The biggest sample file accepted. */
-const MAX_SAMPLE_BYTES = 20 * 1024 * 1024;
 
 const FILTER_LABELS: Record<FilterType, string> = { lowpass: "Low-pass", highpass: "High-pass", bandpass: "Band-pass" };
 
@@ -112,17 +112,20 @@ export function InstrumentSettings({ inst, structure, onRemove, canMoveUp, canMo
   const sampler = inst.sampler ?? DEFAULT_SAMPLER_VOICE;
   const setSampler = (patch: Partial<SamplerVoice>) => onChange({ ...inst, sampler: { ...sampler, ...patch } });
   const [sampleStatus, setSampleStatus] = useState<{ text: string; error?: boolean } | null>(null);
-  const customSample = getCustomSample();
+  useSyncExternalStore(subscribeSamples, sampleBankVersion); // re-draw when a kept sample finishes loading
+  const customSample = getSample(sampler.customId);
   const loadSample = async (file: File) => {
     setSampleStatus({ text: "Loading…" });
     try {
       if (file.size > MAX_SAMPLE_BYTES) throw new Error("That file is too big (20 MB at most).");
-      const decoded = await Tone.getContext().decodeAudioData(await file.arrayBuffer());
-      if (decoded.duration > MAX_SAMPLE_SECONDS) throw new Error(`That sample is too long (${MAX_SAMPLE_SECONDS} seconds at most).`);
-      const channels = Array.from({ length: decoded.numberOfChannels }, (_, c) => decoded.getChannelData(c));
-      setCustomSample({ name: file.name, data: toMono(channels), sampleRate: decoded.sampleRate });
-      setSampleStatus(null);
-      setSampler({ sample: "custom", bars: guessBars(decoded.duration) });
+      const bytes = await file.arrayBuffer();
+      const { sample, seconds } = await decodeSample(bytes, file.name);
+      const id = await sampleId(bytes);
+      putSample(id, sample);
+      // Kept in the browser, so it's still there next time
+      const kept = await storeSample({ id, name: file.name, type: file.type, bytes });
+      setSampleStatus(kept ? null : { text: "This browser wouldn't keep the sample, so it will be gone when the page closes.", error: true });
+      setSampler({ sample: "custom", customId: id, customName: file.name, bars: guessBars(seconds) });
     } catch (e) {
       setSampleStatus({ text: e instanceof Error && e.message.startsWith("That") ? e.message : "That file couldn't be read as audio.", error: true });
     }
@@ -236,7 +239,7 @@ export function InstrumentSettings({ inst, structure, onRemove, canMoveUp, canMo
               value={sampler.sample}
               options={[
                 ...BREAKS.map((b) => ({ value: b.id, label: b.label })),
-                ...(customSample || sampler.sample === "custom" ? [{ value: "custom", label: customSample ? `Your sample: ${customSample.name}` : "Your sample (not loaded)" }] : []),
+                ...(customSample || sampler.sample === "custom" ? [{ value: "custom", label: customSample ? `Your sample: ${customSample.name}` : `Your sample${sampler.customName ? `: ${sampler.customName}` : ""} (not loaded)` }] : []),
               ]}
               onChange={(sample) => setSampler({ sample })}
             />
@@ -254,7 +257,7 @@ export function InstrumentSettings({ inst, structure, onRemove, canMoveUp, canMo
             </label>
             {sampleStatus && <p className={`hint${sampleStatus.error ? " error" : ""}`}>{sampleStatus.text}</p>}
             {sampler.sample === "custom" && !customSample && (
-              <p className="hint">Your sample isn't loaded in this session (samples aren't saved with gardens), so the {BREAKS[0].label.split(" (")[0]} break plays instead. Load it again to hear it.</p>
+              <p className="hint">This browser doesn't have your sample{sampler.customName ? ` “${sampler.customName}”` : ""} (samples are kept per browser, not in links), so the {BREAKS[0].label.split(" (")[0]} break plays instead. Load the file again, or import an export file that contains it.</p>
             )}
             {sampler.sample === "custom" && customSample && (
               <Select

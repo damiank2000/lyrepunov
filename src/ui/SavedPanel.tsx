@@ -1,6 +1,8 @@
-import { useState } from "react";
-import { shareUrl, type Snapshot } from "../presets/snapshot";
-import { exportSaved, loadSaved, mergeSaved, parseExport, storeSaved, type SavedGarden } from "../presets/storage";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { deleteSample, listSamples, readSample, storeSample } from "../audio/sampleStore";
+import { sampleBankVersion, subscribeSamples } from "../audio/samples";
+import { shareUrl, snapshotSampleIds, type Snapshot } from "../presets/snapshot";
+import { exportSaved, loadSaved, mergeSaved, parseExport, parseExportSamples, storeSaved, type ExportedSample, type SavedGarden } from "../presets/storage";
 
 interface Props {
   getSnapshot: () => Snapshot;
@@ -26,6 +28,57 @@ async function copyLink(snapshot: Snapshot): Promise<boolean> {
     window.prompt("Copy this link:", url);
     return false;
   }
+}
+
+const sampleChanges = new Set<() => void>();
+/** Tells every sample list to read the database again. */
+const notifySamplesChanged = () => sampleChanges.forEach((f) => f());
+
+const formatSize = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+
+/** The sample files this browser is keeping, each with a way to delete it. Shown only when there are some. */
+function SampleList() {
+  const [items, setItems] = useState<{ id: string; name: string; size: number }[]>([]);
+  // A sample just loaded in an instrument is stored a moment later
+  const loaded = useSyncExternalStore(subscribeSamples, sampleBankVersion);
+  useEffect(() => {
+    let alive = true;
+    const refresh = () => void listSamples().then((l) => alive && setItems(l));
+    refresh();
+    sampleChanges.add(refresh);
+    return () => {
+      alive = false;
+      sampleChanges.delete(refresh);
+    };
+  }, [loaded]);
+  if (items.length === 0) return null;
+  return (
+    <div className="sample-list">
+      <p className="hint">Your samples, kept in this browser:</p>
+      <ul>
+        {items.map((s) => (
+          <li key={s.id}>
+            <span className="saved-name" title={s.name}>
+              {s.name}
+            </span>
+            <span className="saved-meta">{formatSize(s.size)}</span>
+            <button
+              className="secondary icon"
+              title="Delete this sample from this browser"
+              aria-label={`Delete the sample “${s.name}”`}
+              onClick={async () => {
+                if (!window.confirm(`Delete the sample “${s.name}” from this browser? Gardens that use it will play a drum break instead until you load it again.`)) return;
+                await deleteSample(s.id);
+                notifySamplesChanged();
+              }}
+            >
+              ✕
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 export function SavedPanel({ getSnapshot, getThumbnail, suggestedName, onLoad, onNew }: Props) {
@@ -68,8 +121,17 @@ export function SavedPanel({ getSnapshot, getThumbnail, suggestedName, onLoad, o
     if (await copyLink(snapshot)) flash("Link copied");
   };
 
-  const exportAll = () => {
-    const url = URL.createObjectURL(new Blob([exportSaved(saved)], { type: "application/json" }));
+  const exportAll = async () => {
+    // Any samples the gardens use travel in the file too, so they work on another device
+    const samples: ExportedSample[] = [];
+    let missing = 0;
+    for (const id of new Set(saved.flatMap((g) => snapshotSampleIds(g.snapshot)))) {
+      const s = await readSample(id);
+      if (s) samples.push({ id, name: s.name, type: s.type, bytes: new Uint8Array(s.bytes) });
+      else missing++;
+    }
+    if (missing) flash(`${missing} sample${missing === 1 ? " isn't" : "s aren't"} in this browser, so ${missing === 1 ? "it was" : "they were"} left out`, true);
+    const url = URL.createObjectURL(new Blob([exportSaved(saved, Date.now(), samples)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = `chaotic-garden-saves-${new Date().toISOString().slice(0, 10)}.json`;
@@ -78,15 +140,21 @@ export function SavedPanel({ getSnapshot, getThumbnail, suggestedName, onLoad, o
   };
 
   const importFile = async (file: File) => {
-    const incoming = parseExport(await file.text());
+    const text = await file.text();
+    const incoming = parseExport(text);
     if (!incoming) {
       flash("That file isn't a Chaotic Garden export", true);
       return;
     }
+    const samples = parseExportSamples(text);
+    let kept = 0;
+    for (const s of samples) if (await storeSample({ id: s.id, name: s.name, type: s.type, bytes: s.bytes.slice().buffer })) kept++;
+    if (samples.length) notifySamplesChanged();
     const { list, added, skipped } = mergeSaved(saved, incoming);
     if (added) update(list);
     const plural = (n: number) => `${n} garden${n === 1 ? "" : "s"}`;
-    flash(added ? `Imported ${plural(added)}${skipped ? ` (${skipped} already here)` : ""}` : `No new gardens: all ${plural(skipped)} already here`);
+    const withSamples = kept ? ` and ${kept} sample${kept === 1 ? "" : "s"}` : "";
+    flash(added ? `Imported ${plural(added)}${withSamples}${skipped ? ` (${skipped} already here)` : ""}` : kept ? `No new gardens (all ${plural(skipped)} already here); kept ${kept} sample${kept === 1 ? "" : "s"}` : `No new gardens: all ${plural(skipped)} already here`);
   };
 
   return (
@@ -131,6 +199,7 @@ export function SavedPanel({ getSnapshot, getThumbnail, suggestedName, onLoad, o
           />
         </label>
       </div>
+      <SampleList />
       {saved.length > 0 && (
         <ul className="saved-list">
           {saved.map((g) => (

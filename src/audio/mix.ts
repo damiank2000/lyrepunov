@@ -1,3 +1,4 @@
+import { isSampleId } from "./samples";
 import { BREAK_IDS, DEFAULT_BREAK } from "./breaks";
 import { LOOP_BARS, SLICE_COUNTS, type LoopBars, type SliceCount } from "./slicing";
 
@@ -223,10 +224,13 @@ export interface SamplerVoice {
   scramble: number;
   /** 0..1: how readily slices play backwards (0 never). */
   reverse: number;
+  /** The id (see samples.ts) and file name of "Your sample"; empty when none. The audio itself is not in a garden. */
+  customId: string;
+  customName: string;
   /** The length of a custom sample in bars. (A built-in break has its own.) */
   bars: LoopBars;
 }
-export const DEFAULT_SAMPLER_VOICE: SamplerVoice = { sample: DEFAULT_BREAK, slices: 8, scramble: 0.5, reverse: 0, bars: 1 };
+export const DEFAULT_SAMPLER_VOICE: SamplerVoice = { sample: DEFAULT_BREAK, slices: 8, scramble: 0.5, reverse: 0, customId: "", customName: "", bars: 1 };
 
 export const OCTAVE_RANGE = [-2, 2] as const;
 
@@ -407,6 +411,8 @@ export function sanitizeSamplerVoice(data: unknown): SamplerVoice {
     slices: oneOf(SLICE_COUNTS, o.slices, d.slices),
     scramble: num(o.scramble, 0, 1, d.scramble),
     reverse: num(o.reverse, 0, 1, d.reverse),
+    customId: isSampleId(o.customId) ? o.customId : "",
+    customName: typeof o.customName === "string" ? o.customName.slice(0, 80) : "",
     bars: oneOf(LOOP_BARS, o.bars, d.bars),
   };
 }

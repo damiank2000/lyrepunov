@@ -32,10 +32,7 @@ decisions**, **Project history**, **Known limitations** and **Project layout**.
   by sharing a motif seeded from the orbit.
 - **More scales and microtonal tunings (S).** Maqam, just intonation, 19-EDO.
   `scales.ts` is plain TypeScript, so it is easy to test.
-- **Keep your own sample between sessions (S–M).** The sampler's loaded sample
-  lives in memory for the session. Store it in IndexedDB, and perhaps name it in
-  saved gardens so loading one can say which file is missing.
-- **More from the sampler (M).** Reverse and pitch-shifted slices driven by the
+- **More from the sampler (M).** Pitch-shifted slices driven by the
   fractal, a second sample in the same instrument, sample slices in the MIDI
   export, and real recorded breaks.
 - **Swing and humanise (S).** A swing amount on the sixteenth grid, and small

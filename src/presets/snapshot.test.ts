@@ -192,7 +192,7 @@ describe("instrument lists (version 2)", () => {
 
   it("give samplers their settings, and fix invalid ones", () => {
     const [a, b] = load([{ type: "sampler" }, { type: "sampler", sampler: { sample: "house", slices: 4, scramble: 0.2 } }]);
-    expect(a.sampler).toEqual({ sample: "boom-bap", slices: 8, scramble: 0.5, reverse: 0, bars: 1 });
+    expect(a.sampler).toEqual({ sample: "boom-bap", slices: 8, scramble: 0.5, reverse: 0, customId: "", customName: "", bars: 1 });
     expect(b.sampler).toMatchObject({ sample: "house", slices: 4, scramble: 0.2 });
     expect(load([{ type: "bass", sampler: { slices: 4 } }])[0].sampler).toBeUndefined();
   });

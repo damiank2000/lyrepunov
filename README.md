@@ -995,3 +995,7 @@ Every push to `main` runs `.github/workflows/deploy.yml`: install, test, build,
 and publish `dist/` to GitHub Pages. The repository's **Settings → Pages →
 Source** must be set to **GitHub Actions**. The Vite `base` is `/lyrepunov/` to
 match the Pages URL.
+
+## Licence
+
+MIT: see [LICENSE](LICENSE).

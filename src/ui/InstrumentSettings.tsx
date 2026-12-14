@@ -167,7 +167,6 @@ export function InstrumentSettings({ inst, structure, onRemove, canMoveUp, canMo
   return (
           <div className="strip-body">
         <fieldset className="strip-group">
-          <legend>Instrument</legend>
           <label className="text-field">
             <span>Name</span>
             <input

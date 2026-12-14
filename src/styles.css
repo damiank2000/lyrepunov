@@ -472,12 +472,21 @@ body {
   min-width: 0;
 }
 
-.instrument-detail {
-  margin: 0 0 8px;
+/* Expanded, the whole instrument (its row and its settings) sits in one box with the instrument's colour down its left edge */
+.instrument.open {
+  margin-bottom: 8px;
   border: 1px solid var(--border);
   border-left: 3px solid var(--c);
   border-radius: 8px;
   background: var(--surface);
+}
+
+.instrument.open .layer-row {
+  padding: 8px 10px 8px 8px;
+}
+
+.instrument-detail {
+  border-top: 1px solid var(--border);
 }
 
 .layer-chevron {

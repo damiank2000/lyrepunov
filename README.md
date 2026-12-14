@@ -30,7 +30,9 @@ key press, so nothing sounds until you do.
 
 **Panel sections.** The panel has the Play button, the instrument rows and
 Record at the top, always visible, and below them the sections: Music, Reverb,
-Saved gardens, Evolution, Fractal and Diagnostics. Click a section's heading (or
+Saved gardens, Evolution and Diagnostics. The Fractal section is the exception:
+it sits under the fractal view (on a wide screen, in the left column; on a
+phone, between the fractal and the panel). Click a section's heading (or
 focus it and press Enter or space) to fold it away or open it again. Your
 choices are remembered on this device, not saved in gardens. Before you've
 chosen, a computer shows every section except Diagnostics, and a phone (a touch
@@ -47,7 +49,7 @@ instrument's own settings are not a section: they open under its row, below.)
   chaos**, and the length of the repeating pattern in stable regions. While
   the listener wanders, this readout refreshes about once a second; the marker
   itself moves smoothly.
-- **Fractal** section: presets, the **A/B sequence** (up to 64 letters), the
+- **Fractal** section, under the image: presets, the **A/B sequence** (up to 64 letters), the
   *a*/*b* ranges, **Detail** (iterations per pixel) and five colour schemes.
 
 ### Music
@@ -831,6 +833,10 @@ master volume → limiter → soft clipper → speakers
     mid-play, requested again when switched back on. Not tried on a real
     phone, and the re-request after leaving and returning to the page is
     untested.
+37. **Fractal section moved under the fractal view** — it now sits beneath the
+    image (left column on a wide screen, directly under it on a phone) instead
+    of in the panel; the left column scrolls if the section is open and the
+    window is short.
 
 ## Known limitations
 

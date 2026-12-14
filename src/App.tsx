@@ -311,6 +311,52 @@ export function App() {
           {readout.period > 0 && <span>period {readout.period}</span>}
         </div>
         <p className="tip">Drag to pan · scroll to zoom · click or drag the marker to move the listener</p>
+        <div className="stage-fractal">
+          <Section title="Fractal">
+            <Select
+              label="Preset"
+              value=""
+              options={[{ value: "", label: "Choose a preset…" }, ...PRESETS.map((p) => ({ value: p.name, label: p.name }))]}
+              onChange={applyPreset}
+            />
+            <label className="text-field">
+              <span>A/B sequence</span>
+              <input
+                value={seqText}
+                onChange={(e) => onSequenceText(e.target.value)}
+                aria-invalid={!sequenceValid}
+                spellCheck={false}
+              />
+              {!sequenceValid && <span className="hint error">Use only A and B (up to 64 letters)</span>}
+            </label>
+            <div className="range-grid">
+              <NumberField label="a min" value={view.aMin} onCommit={(aMin) => aMin < view.aMax && changeView({ ...view, aMin })} />
+              <NumberField label="a max" value={view.aMax} onCommit={(aMax) => aMax > view.aMin && changeView({ ...view, aMax })} />
+              <NumberField label="b min" value={view.bMin} onCommit={(bMin) => bMin < view.bMax && changeView({ ...view, bMin })} />
+              <NumberField label="b max" value={view.bMax} onCommit={(bMax) => bMax > view.bMin && changeView({ ...view, bMax })} />
+            </div>
+            <Slider label="Detail (iterations)" value={iterations} min={50} max={1500} step={50} onChange={setIterations} />
+            <div className="swatches" role="radiogroup" aria-label="Colour scheme">
+              {COLOR_SCHEMES.map((scheme, i) => (
+                <button
+                  key={scheme.name}
+                  role="radio"
+                  aria-checked={i === schemeIndex}
+                  title={scheme.name}
+                  className="swatch"
+                  style={{
+                    background: `linear-gradient(90deg, ${[scheme.deep, scheme.stable, scheme.edge, scheme.chaos]
+                      .map((c) => `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`)
+                      .join(",")})`,
+                  }}
+                  onClick={() => setSchemeIndex(i)}
+                >
+                  <span>{scheme.name}</span>
+                </button>
+              ))}
+            </div>
+          </Section>
+        </div>
       </main>
 
       <aside className="panel">
@@ -457,51 +503,6 @@ export function App() {
             format={pct}
             onChange={setEvolveSpeed}
           />
-        </Section>
-
-        <Section title="Fractal">
-          <Select
-            label="Preset"
-            value=""
-            options={[{ value: "", label: "Choose a preset…" }, ...PRESETS.map((p) => ({ value: p.name, label: p.name }))]}
-            onChange={applyPreset}
-          />
-          <label className="text-field">
-            <span>A/B sequence</span>
-            <input
-              value={seqText}
-              onChange={(e) => onSequenceText(e.target.value)}
-              aria-invalid={!sequenceValid}
-              spellCheck={false}
-            />
-            {!sequenceValid && <span className="hint error">Use only A and B (up to 64 letters)</span>}
-          </label>
-          <div className="range-grid">
-            <NumberField label="a min" value={view.aMin} onCommit={(aMin) => aMin < view.aMax && changeView({ ...view, aMin })} />
-            <NumberField label="a max" value={view.aMax} onCommit={(aMax) => aMax > view.aMin && changeView({ ...view, aMax })} />
-            <NumberField label="b min" value={view.bMin} onCommit={(bMin) => bMin < view.bMax && changeView({ ...view, bMin })} />
-            <NumberField label="b max" value={view.bMax} onCommit={(bMax) => bMax > view.bMin && changeView({ ...view, bMax })} />
-          </div>
-          <Slider label="Detail (iterations)" value={iterations} min={50} max={1500} step={50} onChange={setIterations} />
-          <div className="swatches" role="radiogroup" aria-label="Colour scheme">
-            {COLOR_SCHEMES.map((scheme, i) => (
-              <button
-                key={scheme.name}
-                role="radio"
-                aria-checked={i === schemeIndex}
-                title={scheme.name}
-                className="swatch"
-                style={{
-                  background: `linear-gradient(90deg, ${[scheme.deep, scheme.stable, scheme.edge, scheme.chaos]
-                    .map((c) => `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`)
-                    .join(",")})`,
-                }}
-                onClick={() => setSchemeIndex(i)}
-              >
-                <span>{scheme.name}</span>
-              </button>
-            ))}
-          </div>
         </Section>
 
         <Section title="Diagnostics">

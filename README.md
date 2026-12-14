@@ -178,9 +178,10 @@ play can report late steps while everything starts up; it settles after that.
 Click an instrument's name in the list to open its settings under its row
 (click again to fold them away). The row keeps its own controls (name, mute,
 solo, remove, volume fader); everything else about the instrument is below it,
-in the groups listed here. Opened, the row and its settings sit together in one
-box, edged in the instrument's colour, so it's clear what belongs to what; click
-the row's name (now the top of the box) to fold it again. At the bottom are **Reset** (back to the type's
+in the groups listed here. The row and its settings sit together in one
+box, edged in the instrument's colour, so it's clear what belongs to what. The
+box is there whether the instrument is folded or not, so opening one doesn't
+move anything above it; click the row's name to fold it again. At the bottom are **Reset** (back to the type's
 defaults, keeping the volume), **Move up / down** (its place in the list) and
 **Remove**, kept apart from the settings above them. There are no badges
 summarising what has changed: **Reset** is greyed out while nothing has.
@@ -872,6 +873,9 @@ master volume → limiter → soft clipper → speakers
     settings, and the settings' "Instrument" heading is gone, so the name to
     click to fold it away is the top of the box. Checked by screenshot in
     headless Edge.
+41. **The instrument box always shown** — the coloured box round an
+    instrument's row is now there when it is folded too, so opening one just
+    adds the settings underneath and the row no longer shifts.
 
 ## Known limitations
 

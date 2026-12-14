@@ -472,16 +472,15 @@ body {
   min-width: 0;
 }
 
-/* Expanded, the whole instrument (its row and its settings) sits in one box with the instrument's colour down its left edge */
-.instrument.open {
-  margin-bottom: 8px;
+/* The instrument (its row, and its settings when opened) always sits in one box with its colour down the left edge, so opening it only adds the settings below and nothing moves */
+.instrument {
   border: 1px solid var(--border);
   border-left: 3px solid var(--c);
   border-radius: 8px;
   background: var(--surface);
 }
 
-.instrument.open .layer-row {
+.instrument .layer-row {
   padding: 8px 10px 8px 8px;
 }
 

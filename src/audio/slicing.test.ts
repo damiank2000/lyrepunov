@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseSlice, LOOP_BARS, naturalSlice, SLICE_COUNTS, stepsPerSlice, type SliceChoice } from "./slicing";
+import { chooseSlice, shouldReverse, LOOP_BARS, naturalSlice, SLICE_COUNTS, stepsPerSlice, type SliceChoice } from "./slicing";
 import { guessBars } from "./samples";
 
 describe("slices", () => {
@@ -52,5 +52,22 @@ describe("guessBars", () => {
     expect(guessBars(2.67)).toBe(1); // 90 bpm for one bar
     expect(guessBars(8.0)).toBe(4); // 120 bpm for four bars
     expect(guessBars(4.36)).toBe(2); // 110 bpm for two bars
+  });
+});
+
+describe("shouldReverse", () => {
+  const base = { reverse: 1, chaosAmount: 1, y: 0.5, cycle: [] as number[], count: 0 };
+  it("never reverses at 0", () => {
+    expect(shouldReverse({ ...base, reverse: 0, y: 0 })).toBe(false);
+  });
+  it("compares the orbit with a chance that grows with chaos", () => {
+    expect(shouldReverse({ ...base, reverse: 0.5, chaosAmount: 1, y: 0.4 })).toBe(true); // chance 0.5
+    expect(shouldReverse({ ...base, reverse: 0.5, chaosAmount: 1, y: 0.6 })).toBe(false);
+    expect(shouldReverse({ ...base, reverse: 0.5, chaosAmount: 0, y: 0.2 })).toBe(false); // chance 0.15
+    expect(shouldReverse({ ...base, reverse: 0.5, chaosAmount: 0, y: 0.1 })).toBe(true);
+  });
+  it("walks the cycle in a stable region, offset from the slice choice's walk", () => {
+    const cycle = [0.9, 0.1, 0.9];
+    expect([0, 1, 2, 3].map((count) => shouldReverse({ ...base, reverse: 0.5, cycle, count, y: 0 }))).toEqual([true, false, false, true]);
   });
 });

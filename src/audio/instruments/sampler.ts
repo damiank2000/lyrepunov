@@ -3,7 +3,7 @@ import type { Point, Sequence } from "../../engine/lyapunov";
 import { BREAKS, DEFAULT_BREAK, renderBreak } from "../breaks";
 import { DEFAULT_SAMPLER_VOICE } from "../mix";
 import { customSampleVersion, getCustomSample } from "../samples";
-import { chooseSlice, naturalSlice, stepsPerSlice } from "../slicing";
+import { chooseSlice, naturalSlice, shouldReverse, stepsPerSlice } from "../slicing";
 import { InstrumentBase } from "./base";
 import type { ApplyContext, TickContext } from "./types";
 import { aim, lerp, startOrbit } from "./util";
@@ -30,8 +30,12 @@ function builtIn(id: string): Float32Array {
 export class SamplerInstrument extends InstrumentBase {
   readonly type = "sampler" as const;
   private orbit = startOrbit(this.config.id, "sampler");
+  /** Decides which slices play backwards. */
+  private reverseOrbit = startOrbit(this.config.id, "sampler-reverse");
   private count = 0;
   private buffer: AudioBuffer | undefined;
+  /** The same sound back to front, made along with `buffer`. */
+  private backwards: AudioBuffer | undefined;
   /** What `buffer` was made from, to know when it is out of date. */
   private builtFor = "";
   /** The loop's length in bars: a break's own, or the voice's setting for your own sample. */
@@ -48,6 +52,7 @@ export class SamplerInstrument extends InstrumentBase {
 
   setListener(p: Point, seq: Sequence) {
     aim(this.orbit, p, seq);
+    aim(this.reverseOrbit, p, seq);
   }
 
   /** Makes the buffer for the chosen sample if it isn't already the one in use. */
@@ -71,6 +76,9 @@ export class SamplerInstrument extends InstrumentBase {
     const buffer = Tone.getContext().createBuffer(1, data.length, rate);
     buffer.copyToChannel(data, 0);
     this.buffer = buffer;
+    const back = Tone.getContext().createBuffer(1, data.length, rate);
+    back.copyToChannel(data.slice().reverse(), 0);
+    this.backwards = back;
   }
 
   protected applyVoice(_a: ApplyContext) {
@@ -84,11 +92,13 @@ export class SamplerInstrument extends InstrumentBase {
   protected play({ time, step, sixteenth, chaosAmount, cycle }: TickContext) {
     // Stepped even while silent, so it keeps its place
     const x = this.orbit.step();
+    const y = this.reverseOrbit.step();
     if (this.silent) return;
     this.ensureBuffer();
     const buffer = this.buffer;
-    if (!buffer) return;
-    const { slices, scramble } = this.voice;
+    const backwards = this.backwards;
+    if (!buffer || !backwards) return;
+    const { slices, scramble, reverse } = this.voice;
     const length = stepsPerSlice(this.bars, slices);
     if (step % length !== 0) return;
     const slice = chooseSlice({
@@ -101,13 +111,16 @@ export class SamplerInstrument extends InstrumentBase {
       count: this.count,
       random: Math.random(),
     });
+    const flipped = shouldReverse({ reverse, chaosAmount, y, cycle, count: this.count });
     this.count++;
     // Stretched so the whole loop fills `bars` bars at the garden's tempo
     const rate = buffer.duration / (this.bars * 16 * sixteenth);
-    const source = new Tone.ToneBufferSource({ url: buffer, playbackRate: rate, fadeIn: FADE_IN, fadeOut: FADE_OUT });
+    const source = new Tone.ToneBufferSource({ url: flipped ? backwards : buffer, playbackRate: rate, fadeIn: FADE_IN, fadeOut: FADE_OUT });
     source.connect(this.channel.input);
     const velocity = 0.75 + 0.25 * x;
-    source.start(time, (slice * buffer.duration) / slices, length * sixteenth, velocity);
+    // A backwards slice sits at the mirror-image place in the reversed buffer
+    const from = flipped ? slices - 1 - slice : slice;
+    source.start(time, (from * buffer.duration) / slices, length * sixteenth, velocity);
     // (Tone's onended fires when the stop is scheduled, not when it happens, so it can't be used to clean up)
     setTimeout(() => source.dispose(), Math.max(0, time - Tone.now() + length * sixteenth + FADE_OUT + 0.25) * 1000);
     this.host.flash(this.id, time);

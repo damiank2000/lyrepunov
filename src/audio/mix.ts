@@ -221,10 +221,12 @@ export interface SamplerVoice {
   slices: SliceCount;
   /** 0..1: how readily the fractal replaces the loop's own order. */
   scramble: number;
+  /** 0..1: how readily slices play backwards (0 never). */
+  reverse: number;
   /** The length of a custom sample in bars. (A built-in break has its own.) */
   bars: LoopBars;
 }
-export const DEFAULT_SAMPLER_VOICE: SamplerVoice = { sample: DEFAULT_BREAK, slices: 8, scramble: 0.5, bars: 1 };
+export const DEFAULT_SAMPLER_VOICE: SamplerVoice = { sample: DEFAULT_BREAK, slices: 8, scramble: 0.5, reverse: 0, bars: 1 };
 
 export const OCTAVE_RANGE = [-2, 2] as const;
 
@@ -404,6 +406,7 @@ export function sanitizeSamplerVoice(data: unknown): SamplerVoice {
     sample: o.sample === "custom" || (typeof o.sample === "string" && BREAK_IDS.includes(o.sample)) ? (o.sample as string) : d.sample,
     slices: oneOf(SLICE_COUNTS, o.slices, d.slices),
     scramble: num(o.scramble, 0, 1, d.scramble),
+    reverse: num(o.reverse, 0, 1, d.reverse),
     bars: oneOf(LOOP_BARS, o.bars, d.bars),
   };
 }

@@ -105,7 +105,7 @@ The **Sampler** type plays slices of a loop. It comes with six drum breaks (boom
 bap, funk, four on the floor, breakbeat, half time and a two-bar roller), made
 in code when the page loads, so there is nothing to download. Its settings:
 **Sample** (a break, or your own), **Slices** (the loop cut into 4, 8 or 16
-equal parts) and **Scramble**. A slice plays at every slice length of the beat,
+equal parts), **Scramble** and **Reverse**. A slice plays at every slice length of the beat,
 and the loop is stretched so it always fits the garden's tempo. By default each
 slice is the one the loop itself would play, so you hear the break in order.
 The fractal takes over as the garden gets more chaotic: how often depends on
@@ -113,7 +113,11 @@ The fractal takes over as the garden gets more chaotic: how often depends on
 replaces about a third of the slices and a chaotic one all of them). What
 replaces a slice comes from where the listener is: in a stable region, the next
 value of the attractor's repeating cycle, so the substitutions fall into a
-pattern, and elsewhere the instrument's own running orbit. **Load your own
+pattern, and elsewhere the instrument's own running orbit. **Reverse** (never
+by default) is how likely a slice is to play backwards. It is chosen by the
+fractal too, with no dice: a second running orbit (or, in a stable region, the
+attractor's cycle, so the reversals repeat in a pattern) is compared with a
+chance that is Reverse times the same chaos weighting (30% to 100%). **Load your own
 sample…** takes any audio file the browser can play (up to 20 MB and 30
 seconds); say how many bars long it is (a guess is made) and it is stretched
 to fit that many bars. A loaded sample is kept for the session only, not in
@@ -837,6 +841,11 @@ master volume → limiter → soft clipper → speakers
     image (left column on a wide screen, directly under it on a phone) instead
     of in the panel; the left column scrolls if the section is open and the
     window is short.
+38. **Reversed sampler slices** — a **Reverse** slider (0 by default, so older
+    gardens sound the same) on the Sampler. Each slice plays backwards when a
+    fractal-driven value (a second orbit, or the attractor's cycle in stable
+    regions) falls below Reverse × (0.3 + 0.7 × chaos). The choice is unit-tested;
+    the playback itself (a reversed copy of the loop, slice mirrored) has not been rendered or listened to.
 
 ## Known limitations
 

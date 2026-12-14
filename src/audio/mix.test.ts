@@ -197,7 +197,7 @@ describe("sanitizeMix", () => {
 describe("sampler voice", () => {
   it("defaults, keeps valid values and fixes invalid ones", () => {
     expect(sanitizeSamplerVoice(undefined)).toEqual(DEFAULT_SAMPLER_VOICE);
-    expect(sanitizeSamplerVoice({ sample: "funk", slices: 16, scramble: 0.9, bars: 4 })).toEqual({ sample: "funk", slices: 16, scramble: 0.9, bars: 4 });
+    expect(sanitizeSamplerVoice({ sample: "funk", slices: 16, scramble: 0.9, reverse: 0.4, bars: 4 })).toEqual({ sample: "funk", slices: 16, scramble: 0.9, reverse: 0.4, bars: 4 });
     expect(sanitizeSamplerVoice({ sample: "custom" }).sample).toBe("custom");
     expect(sanitizeSamplerVoice({ sample: "nonsense", slices: 5, scramble: 9, bars: 3 })).toEqual({ ...DEFAULT_SAMPLER_VOICE, scramble: 1 });
     expect(sanitizeSamplerVoice({ sample: "toString" }).sample).toBe(DEFAULT_SAMPLER_VOICE.sample);

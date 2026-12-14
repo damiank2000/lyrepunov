@@ -281,6 +281,17 @@ export function InstrumentSettings({ inst, structure, onRemove, canMoveUp, canMo
               hint="How often the fractal replaces the loop's own slice: more as the garden gets more chaotic"
               onChange={(scramble) => setSampler({ scramble })}
             />
+            <Slider
+              label="Reverse"
+              value={sampler.reverse}
+              min={0}
+              max={1}
+              step={0.01}
+              format={(v) => (v === 0 ? "Never" : pct(v))}
+              ends={["Never", "Often"]}
+              hint="How likely a slice is to play backwards: more as the garden gets more chaotic, and chosen by the fractal"
+              onChange={(reverse) => setSampler({ reverse })}
+            />
           </fieldset>
         )}
 

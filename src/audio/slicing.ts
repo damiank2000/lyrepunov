@@ -29,6 +29,28 @@ export interface SliceChoice {
   random: number;
 }
 
+export interface ReverseChoice {
+  /** 0..1: how readily slices play backwards. */
+  reverse: number;
+  chaosAmount: number;
+  /** A second running orbit of the instrument, 0..1 (its own, so it doesn't mirror the slice choice). */
+  y: number;
+  cycle: readonly number[];
+  count: number;
+}
+
+/**
+ * Whether this slice plays backwards. The chance grows with chaos, like the scramble's, but nothing is random: the fractal's value
+ * is compared with the chance. In a stable region that value walks the attractor's cycle (offset from the slice choice's own
+ * walk), so the reversals fall into a repeating pattern; elsewhere it is the second orbit.
+ */
+export function shouldReverse({ reverse, chaosAmount, y, cycle, count }: ReverseChoice): boolean {
+  if (reverse <= 0) return false;
+  const chance = reverse * (0.3 + 0.7 * chaosAmount);
+  const v = cycle.length ? cycle[(count + 1) % cycle.length] : y;
+  return v < chance;
+}
+
 /**
  * Picks the slice to play. In calm regions it mostly keeps the loop's order, so the break stays recognisable, and the more
  * chaotic the region the more often the fractal replaces a slice. What replaces it comes from where the listener is: in a stable

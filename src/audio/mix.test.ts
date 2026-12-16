@@ -9,6 +9,7 @@ import {
   DECAY_LIMITS,
   DEFAULT_MELODY_VOICE,
   DEFAULT_MIX,
+  sanitizeChannelMix,
   lfoFrequency,
   melodyEnvelope,
   RELEASE_LIMITS,
@@ -140,13 +141,13 @@ describe("sanitizeMix", () => {
       bass: {
         effects: [
           { type: "Auto-pan", amount: 0.9, rate: "¼ note", wave: "square" },
-          { type: "Volume sweep", amount: 3, rate: "Off", wave: "zigzag" },
+          { type: "Tremolo", amount: 3, rate: "Off", wave: "zigzag" },
           { type: "Filter sweep", amount: 0.4, rate: "toString", wave: "triangle", filterType: "notch", cutoff: 9, resonance: -1, slope: 48 },
         ],
       },
     }).bass;
     expect(effects[0]).toEqual({ type: "Auto-pan", amount: 0.9, rate: "¼ note", wave: "square" });
-    expect(effects[1]).toEqual({ ...defaultEffect("Volume sweep"), amount: 1 }); // "Off" and a bad wave fall back to the defaults
+    expect(effects[1]).toEqual({ ...defaultEffect("Tremolo"), amount: 1 }); // "Off" and a bad wave fall back to the defaults
     expect(effects[2]).toEqual({ ...defaultEffect("Filter sweep"), amount: 0.4, wave: "triangle", cutoff: 1, resonance: 0 });
   });
 
@@ -388,5 +389,12 @@ describe("reverb settings", () => {
   it("are sanitized", () => {
     expect(sanitizeReverb(undefined)).toEqual(DEFAULT_REVERB);
     expect(sanitizeReverb({ size: 9, level: -1, damping: "x" })).toEqual({ size: 1, level: 0, damping: 0 });
+  });
+});
+
+describe("the old name for Tremolo", () => {
+  it("still loads: gardens saved when it was called Volume sweep keep their effect", () => {
+    const { effects } = sanitizeChannelMix({ effects: [{ type: "Volume sweep", amount: 0.8, rate: "1 bar", wave: "square" }] }, DEFAULT_MIX.noise);
+    expect(effects).toEqual([{ ...defaultEffect("Tremolo"), amount: 0.8, rate: "1 bar", wave: "square" }]);
   });
 });

@@ -9,7 +9,7 @@ sessions), **L** (a project).
 
 Things decided on, as opposed to ideas that might happen. Nothing at the moment.
 (Done, so removed: several effects per instrument, the filter sweep as an
-effect, auto-pan, the volume sweep and foldable panel sections. See the
+effect, auto-pan, the tremolo and foldable panel sections. See the
 README's Project history.)
 
 When you build something from here, the README changes to remember are **Using
@@ -19,7 +19,7 @@ decisions**, **Project history**, **Known limitations** and **Project layout**.
 ## Music
 
 - **Free-rate and beat-locked LFO effects (S–M).** Filter sweep, auto-pan and
-  volume sweep run at note lengths at the tempo, but start wherever they were
+  tremolo run at note lengths at the tempo, but start wherever they were
   created, so peaks don't land on the beat. Lock the phase to the transport,
   and offer a free (Hz) rate for slow drifts and fast tremolo.
 - **Song sections / arrangement (M).** Let the garden move through scenes

@@ -3,12 +3,12 @@ import { cutoffToFrequency, DELAY_TIME_RANGE, LFO_MAX_OCTAVES, lfoFrequency, res
 
 type ChainEffect = Tone.Chorus | Tone.Phaser | Tone.Distortion | Tone.BitCrusher | Tone.Filter | Tone.AutoPanner | Tone.Gain | Tone.FeedbackDelay;
 
-/** An effect in the chain. A filter sweep is a filter plus the LFO that moves its detune; a volume sweep is a gain plus the LFO that moves it. */
+/** An effect in the chain. A filter sweep is a filter plus the LFO that moves its detune; a tremolo is a gain plus the LFO that moves it. */
 interface ChainEntry {
   type: EffectType;
   node: ChainEffect;
   lfo?: Tone.LFO;
-  /** A volume sweep's depth control, between its LFO and the gain it moves. */
+  /** A tremolo's depth control, between its LFO and the gain it moves. */
   depth?: Tone.Gain;
   /** Other nodes the entry made, to dispose with it. */
   extra?: Tone.ToneAudioNode[];
@@ -25,8 +25,8 @@ function createEffect(type: EffectType): ChainEntry {
       lfo.start();
       return { type, node, lfo };
     }
-    case "Volume sweep": {
-      // Not Tone's Tremolo, whose depth never reaches silence (at 100% its quiet half was still about half as loud).
+    case "Tremolo": {
+      // Not Tone's own Tremolo, whose depth never reaches silence (at 100% its quiet half was still about half as loud).
       // Here the gain itself swings between 1 and 1 − depth, so 100% goes right down to nothing.
       // Tone's LFO never quite reaches the ends of its range (a square wave swings 0.076 to 0.924, not 0 to 1), so it is
       // stretched a little past 0..1 and clipped back, which makes both ends exact. The depth then scales it:
@@ -93,7 +93,7 @@ function applySlot({ node: effect, lfo, depth }: ChainEntry, slot: EffectSlot, b
     return;
   }
   if (effect instanceof Tone.Filter) return; // a filter sweep always has its LFO, handled above
-  if (effect instanceof Tone.Gain) return; // likewise a volume sweep
+  if (effect instanceof Tone.Gain) return; // likewise a tremolo
   // The rest: amount is how wet the effect is, and 0 is fully dry
   effect.wet.rampTo(slot.amount, 0.1);
   if (effect instanceof Tone.FeedbackDelay) {
@@ -127,7 +127,7 @@ function disposeEntry({ node, lfo, depth, extra }: ChainEntry) {
  *           (0 to MAX_EFFECTS)                                      ├→ reverb send
  *                                                                   └→ delay send
  * Sends are post-fader, so muting or pulling the fader down also silences them.
- * The tempo-synced sweeps (filter sweep, auto-pan, volume sweep) are effects like the others.
+ * The tempo-synced sweeps (filter sweep, auto-pan, tremolo) are effects like the others.
  */
 export class Channel {
   readonly input = new Tone.Gain();

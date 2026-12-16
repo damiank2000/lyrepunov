@@ -58,7 +58,7 @@ instrument's own settings are not a section: they open under its row, below.)
 | Control | What it does |
 | --- | --- |
 | **Chaos** (Predictable → Unstable) | Sets the kind of ground the wandering listener seeks: deep stable regions at 0%, strongly chaotic ones at 100% |
-| **Tempo** (40–180 BPM) | Speed of the sequencer, the bass and percussion grid, and the filter sweep, auto-pan and volume sweep effects |
+| **Tempo** (40–180 BPM) | Speed of the sequencer, the bass and percussion grid, and the filter sweep, auto-pan and tremolo effects |
 | **Musical structure** (Free-form → Melodic) | Free-form is ambient: washy, sparse, loose timing, soft tones. Melodic is rhythmic: drier, stepwise melodies on chord tones, drums locked to the beat |
 | **Scale** and **Key** | Every pitched note is drawn from this scale |
 | **Reverb** (own section) | The shared reverb. **Level** (−12 to +12 dB; the middle is the old sound), **Size** (tail length, 1–12 s) and **Damping** (darkens the tail). Saved in gardens. Each instrument's own *Reverb send* still sets how much of it goes in |
@@ -230,7 +230,8 @@ summarising what has changed: **Reset** is greyed out while nothing has.
     octaves either side of the centre). At depth 0 it is a plain filter.
   - **Auto-pan**: moves the sound between left and right. **Rate**, **Wave**
     and **Depth** (0 stays central, 100% sweeps hard left to hard right).
-  - **Volume sweep**: an LFO (low-frequency oscillator) raises and lowers the
+  - **Tremolo** (first called Volume sweep; gardens saved under that name still
+    load): an LFO (low-frequency oscillator) raises and lowers the
     volume, like a tremolo. **Rate**, **Wave** and **Depth** (100% fades to
     silence at the bottom of each cycle).
   - **Delay**: repeating echoes of the instrument, separate from the shared
@@ -748,7 +749,7 @@ master volume → limiter → soft clipper → speakers
     strip's tempo-synced filter sweep moved out of the Filter section and
     became the **Filter sweep** effect, with its own filter, so it works
     whatever the strip's filter is doing (before, it did nothing audible unless
-    the filter's cutoff was lowered first). **Auto-pan** and **Volume sweep**
+    the filter's cutoff was lowered first). **Auto-pan** and **Volume sweep** (now called Tremolo)
     are new. Old gardens' sweeps and the old Auto-filter effect load as Filter
     sweeps (see Design decisions). Found and fixed while testing: the strip's
     pan summed stereo to mono, which cancelled an auto-pan. Checked by
@@ -881,7 +882,7 @@ master volume → limiter → soft clipper → speakers
     is always in reach. Same setting, same range; nothing saved changes.
 43. **Sample list moved to Diagnostics** — the list of samples kept in the
     browser (with delete) is no longer in Saved gardens; it is in Diagnostics.
-44. **Volume sweep now really reaches silence** — at 100% depth the quiet half
+44. **Tremolo (was Volume sweep) now really reaches silence** — at 100% depth the quiet half
     of a square-wave sweep was only about 5 dB down, not silent (Tone's
     tremolo doesn't reach zero, and its LFO stops short of the ends of its
     range). The effect is now a gain moved by a stretched-and-clipped LFO:
@@ -889,6 +890,9 @@ master volume → limiter → soft clipper → speakers
     Measured offline in headless Edge on brown noise (silent windows are
     exactly 0 with a square wave). Gardens that already used a volume sweep
     now sweep deeper at the same Depth.
+45. **Volume sweep renamed Tremolo** — the name says what it is. Saved gardens
+    and links that say "Volume sweep" load as Tremolo with their settings
+    (unit-tested).
 
 ## Known limitations
 

@@ -13,11 +13,11 @@ export const LEGACY_LAYERS: LegacyLayer[] = ["bass", "melody", "percussion", "te
 /** What each type is called by default. */
 export const LAYER_LABELS: Record<Layer, string> = { bass: "Bass", melody: "Melody", percussion: "Percussion", texture: "Texture", noise: "Noise", pad: "Pad", arpeggiator: "Arpeggiator", sampler: "Sampler" };
 
-export const EFFECT_TYPES = ["Chorus", "Phaser", "Distortion", "Bitcrusher", "Filter sweep", "Auto-pan", "Volume sweep", "Delay"] as const;
+export const EFFECT_TYPES = ["Chorus", "Phaser", "Distortion", "Bitcrusher", "Filter sweep", "Auto-pan", "Tremolo", "Delay"] as const;
 export type EffectType = (typeof EFFECT_TYPES)[number];
 
 /** The effects driven by an LFO (a low-frequency oscillator) whose rate follows the tempo. */
-export const LFO_EFFECTS: readonly EffectType[] = ["Filter sweep", "Auto-pan", "Volume sweep"];
+export const LFO_EFFECTS: readonly EffectType[] = ["Filter sweep", "Auto-pan", "Tremolo"];
 export const isLfoEffect = (type: EffectType) => LFO_EFFECTS.includes(type);
 
 /** Chorus and phaser: a modulation effect with a free rate in Hz, a depth and a wet/dry mix. */
@@ -38,7 +38,7 @@ export interface EffectSlot {
   type: EffectType;
   /**
    * 0..1. How strongly the effect is applied (0 is dry). For the LFO effects (filter sweep, auto-pan,
-   * volume sweep) it is the depth of the sweep instead, and the effect is otherwise fully on.
+   * tremolo) it is the depth of the sweep instead, and the effect is otherwise fully on.
    */
   amount: number;
   /** LFO effects only: how fast it cycles, as a note length at the garden's tempo. Never "Off". */
@@ -90,7 +90,7 @@ export function defaultEffect(type: EffectType): EffectSlot {
       return { type, amount: 0.5, rate: "1 bar", wave: "sine", filterType: "lowpass", cutoff: 0.5, resonance: 0.3, slope: 12 };
     case "Auto-pan":
       return { type, amount: 0.7, rate: "½ note", wave: "sine" };
-    case "Volume sweep":
+    case "Tremolo":
       return { type, amount: 0.5, rate: "⅛ note", wave: "sine" };
     // These defaults are the sound chorus and phaser always had, so gardens saved without them are unchanged
     case "Chorus":
@@ -319,8 +319,10 @@ function sanitizeEffectSlot(item: unknown): EffectSlot | null {
     if (!(num(o.amount, 0, 1, DEFAULT_EFFECT_AMOUNT) > 0)) return null;
     return { ...defaultEffect("Filter sweep"), amount: 0.67, rate: "2 bars", cutoff: 0.53, resonance: 0.1 };
   }
-  if (!EFFECT_TYPES.includes(o.type as EffectType)) return null;
-  const type = o.type as EffectType;
+  // Tremolo was first called Volume sweep, and gardens saved then still say so
+  const named = o.type === "Volume sweep" ? "Tremolo" : o.type;
+  if (!EFFECT_TYPES.includes(named as EffectType)) return null;
+  const type = named as EffectType;
   const d = defaultEffect(type);
   const slot: EffectSlot = { type, amount: num(o.amount, 0, 1, d.amount) };
   if (isModulationEffect(type)) {

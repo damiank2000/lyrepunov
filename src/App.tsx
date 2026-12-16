@@ -12,6 +12,7 @@ import { NumberField, Section, Select, Slider } from "./ui/controls";
 import { RecorderPanel } from "./ui/RecorderPanel";
 import { SavedPanel } from "./ui/SavedPanel";
 import { useKeepAwakeChoice, useWakeLock, wakeLockSupported } from "./ui/wakeLock";
+import { SampleList } from "./ui/SampleList";
 import { restoreSamples } from "./audio/sampleLoader";
 import { DEFAULT_SNAPSHOT, snapshotFromHash, snapshotSampleIds, type Snapshot } from "./presets/snapshot";
 import { renderThumbnail } from "./render/thumbnail";
@@ -512,6 +513,7 @@ export function App() {
 
         <Section title="Diagnostics">
           <LoadMeter settings={gardenSettings} getListener={() => ({ a: walker.current.a, b: walker.current.b })} sequence={sequence} garden={garden} />
+          <SampleList />
         </Section>
       </aside>
     </div>

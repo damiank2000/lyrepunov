@@ -126,8 +126,8 @@ by a code made from the file's contents plus its name. Load a garden that uses
 one and it is brought back automatically. A browser that doesn't have it (a
 link opened on another device, or the data cleared) plays a break instead and
 says which file is missing; load the file again, or import an export file that
-carries it. The samples being kept are listed in Saved gardens, each with a ✕
-to delete it (deleting a garden leaves its sample alone).
+carries it. The samples being kept are listed in the Diagnostics section (only when
+there are any), each with a ✕ to delete it (deleting a garden leaves its sample alone).
 
 The **Arpeggiator** type plays the bass's
 current chord one note at a time, in a pattern. Its settings: **Pattern** (Up,
@@ -879,6 +879,8 @@ master volume → limiter → soft clipper → speakers
 42. **Master volume under Play** — the master Volume slider moved from the
     Music section to just under the Play button (renamed Master volume), so it
     is always in reach. Same setting, same range; nothing saved changes.
+43. **Sample list moved to Diagnostics** — the list of samples kept in the
+    browser (with delete) is no longer in Saved gardens; it is in Diagnostics.
 
 ## Known limitations
 

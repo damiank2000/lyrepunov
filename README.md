@@ -25,7 +25,8 @@ any combination of settings.
 
 ## Using the app
 
-Press **Play** (or the space bar). Browsers only allow audio after a click or
+Press **Play** (or the space bar). The **Master volume** slider just under the
+Play button sets the overall level. Browsers only allow audio after a click or
 key press, so nothing sounds until you do.
 
 **Panel sections.** The panel has the Play button, the instrument rows and
@@ -60,7 +61,6 @@ instrument's own settings are not a section: they open under its row, below.)
 | **Tempo** (40–180 BPM) | Speed of the sequencer, the bass and percussion grid, and the filter sweep, auto-pan and volume sweep effects |
 | **Musical structure** (Free-form → Melodic) | Free-form is ambient: washy, sparse, loose timing, soft tones. Melodic is rhythmic: drier, stepwise melodies on chord tones, drums locked to the beat |
 | **Scale** and **Key** | Every pitched note is drawn from this scale |
-| **Volume** | Master level |
 | **Reverb** (own section) | The shared reverb. **Level** (−12 to +12 dB; the middle is the old sound), **Size** (tail length, 1–12 s) and **Damping** (darkens the tail). Saved in gardens. Each instrument's own *Reverb send* still sets how much of it goes in |
 | **Keep the screen on while playing** | Stops the screen from turning off or locking while music plays, using the browser's Screen Wake Lock. On by default and remembered on this device. In a browser without it the checkbox is replaced by a note |
 | **Audio quality** | **Standard**, or **Light** for phones and busy computers: a reverb tail 0.45× as long (2 s instead of 4.5 s at the default size), fewer simultaneous voices, and a cheaper output stage. The choice is remembered on this device, not saved in gardens |
@@ -876,6 +876,9 @@ master volume → limiter → soft clipper → speakers
 41. **The instrument box always shown** — the coloured box round an
     instrument's row is now there when it is folded too, so opening one just
     adds the settings underneath and the row no longer shifts.
+42. **Master volume under Play** — the master Volume slider moved from the
+    Music section to just under the Play button (renamed Master volume), so it
+    is always in reach. Same setting, same range; nothing saved changes.
 
 ## Known limitations
 

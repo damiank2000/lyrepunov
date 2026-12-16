@@ -368,6 +368,15 @@ export function App() {
           {playing ? "■ Stop" : "▶ Play"}
         </button>
 
+        <Slider
+          label="Master volume"
+          value={settings.volume}
+          min={-40}
+          max={0}
+          format={(v) => `${v} dB`}
+          onChange={(volume) => updateSettings({ volume })}
+        />
+
         <LayerControls
           garden={garden}
           muted={settings.muted}
@@ -431,14 +440,6 @@ export function App() {
               onChange={(root) => updateSettings({ root })}
             />
           </div>
-          <Slider
-            label="Volume"
-            value={settings.volume}
-            min={-40}
-            max={0}
-            format={(v) => `${v} dB`}
-            onChange={(volume) => updateSettings({ volume })}
-          />
           <Select
             label="Audio quality"
             value={settings.quality}

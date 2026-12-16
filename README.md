@@ -893,6 +893,15 @@ master volume → limiter → soft clipper → speakers
 45. **Volume sweep renamed Tremolo** — the name says what it is. Saved gardens
     and links that say "Volume sweep" load as Tremolo with their settings
     (unit-tested).
+46. **A new deploy now shows on the very next load** — GitHub Pages lets a
+    browser keep the page for 10 minutes, and the service worker's page fetch
+    honoured that, so a reload shortly after a deploy could still run the old
+    version. It now always checks with the server (a quick "has it changed?"
+    request). Diagnostics also shows the build's version (commit) and time, so
+    it is easy to tell which one a browser is running. Found while chasing a
+    report that Tremolo still let noise through: a full-garden offline render
+    (master chain and sends included) is exactly silent in its off bars, so
+    that was most likely an old copy.
 
 ## Known limitations
 

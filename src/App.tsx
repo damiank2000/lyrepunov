@@ -514,6 +514,9 @@ export function App() {
         <Section title="Diagnostics">
           <LoadMeter settings={gardenSettings} getListener={() => ({ a: walker.current.a, b: walker.current.b })} sequence={sequence} garden={garden} />
           <SampleList />
+          <p className="hint">
+            Version {__BUILD__.sha}, built {new Date(__BUILD__.built).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+          </p>
         </Section>
       </aside>
     </div>

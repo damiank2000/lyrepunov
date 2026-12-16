@@ -1,7 +1,9 @@
 /*
  * Lets the app start with no network once it has been opened. It never makes an online visit slower or older:
  *  - the page (index.html) is fetched from the network first, so a new deploy shows on the next load, and the
- *    saved copy is only used when the network fails or takes over 4 seconds;
+ *    saved copy is only used when the network fails or takes over 4 seconds. The fetch always checks with the
+ *    server ("no-cache" is a cheap conditional request, not a download), because GitHub Pages lets browsers keep
+ *    a page for 10 minutes, which would otherwise show the old version for that long after a deploy;
  *  - the built files in /assets/ have a new name whenever they change, so they are served from the saved copy
  *    and fetched once. Files an old deploy left behind are dropped each time the page is fetched.
  * This file doesn't need to change when the app does.
@@ -55,7 +57,7 @@ self.addEventListener("fetch", (event) => {
         const saved = () => caches.match(pageUrl);
         try {
           const response = await Promise.race([
-            fetch(request),
+            fetch(request.url, { cache: "no-cache" }),
             new Promise((_, reject) => setTimeout(() => reject(new Error("slow")), PAGE_TIMEOUT_MS)),
           ]);
           // Only a visit to the app itself is the page; anything else the site serves is passed on

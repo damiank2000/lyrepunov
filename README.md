@@ -881,6 +881,14 @@ master volume → limiter → soft clipper → speakers
     is always in reach. Same setting, same range; nothing saved changes.
 43. **Sample list moved to Diagnostics** — the list of samples kept in the
     browser (with delete) is no longer in Saved gardens; it is in Diagnostics.
+44. **Volume sweep now really reaches silence** — at 100% depth the quiet half
+    of a square-wave sweep was only about 5 dB down, not silent (Tone's
+    tremolo doesn't reach zero, and its LFO stops short of the ends of its
+    range). The effect is now a gain moved by a stretched-and-clipped LFO:
+    depth 100% is exactly silent at the bottom, 50% is half level.
+    Measured offline in headless Edge on brown noise (silent windows are
+    exactly 0 with a square wave). Gardens that already used a volume sweep
+    now sweep deeper at the same Depth.
 
 ## Known limitations
 

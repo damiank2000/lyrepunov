@@ -1,13 +1,17 @@
 import * as Tone from "tone";
 import { cutoffToFrequency, DELAY_TIME_RANGE, LFO_MAX_OCTAVES, lfoFrequency, resonanceToQ, VOLUME_OFF, type ChannelMix, type EffectSlot, type EffectType } from "./mix";
 
-type ChainEffect = Tone.Chorus | Tone.Phaser | Tone.Distortion | Tone.BitCrusher | Tone.Filter | Tone.AutoPanner | Tone.Tremolo | Tone.FeedbackDelay;
+type ChainEffect = Tone.Chorus | Tone.Phaser | Tone.Distortion | Tone.BitCrusher | Tone.Filter | Tone.AutoPanner | Tone.Gain | Tone.FeedbackDelay;
 
-/** An effect in the chain. A filter sweep is a filter plus the LFO that moves its detune. */
+/** An effect in the chain. A filter sweep is a filter plus the LFO that moves its detune; a volume sweep is a gain plus the LFO that moves it. */
 interface ChainEntry {
   type: EffectType;
   node: ChainEffect;
   lfo?: Tone.LFO;
+  /** A volume sweep's depth control, between its LFO and the gain it moves. */
+  depth?: Tone.Gain;
+  /** Other nodes the entry made, to dispose with it. */
+  extra?: Tone.ToneAudioNode[];
 }
 
 function createEffect(type: EffectType): ChainEntry {
@@ -20,6 +24,20 @@ function createEffect(type: EffectType): ChainEntry {
       lfo.connect(node.detune);
       lfo.start();
       return { type, node, lfo };
+    }
+    case "Volume sweep": {
+      // Not Tone's Tremolo, whose depth never reaches silence (at 100% its quiet half was still about half as loud).
+      // Here the gain itself swings between 1 and 1 − depth, so 100% goes right down to nothing.
+      // Tone's LFO never quite reaches the ends of its range (a square wave swings 0.076 to 0.924, not 0 to 1), so it is
+      // stretched a little past 0..1 and clipped back, which makes both ends exact. The depth then scales it:
+      // the gain is (1 − depth) plus depth × the 0..1 wave.
+      const node = new Tone.Gain(0);
+      const lfo = new Tone.LFO({ frequency: 1, min: -0.1, max: 1.1 });
+      const clip = new Tone.WaveShaper((x) => Math.min(1, Math.max(0, x)), 4096);
+      const depth = new Tone.Gain(0);
+      lfo.chain(clip, depth, node.gain);
+      lfo.start();
+      return { type, node, lfo, depth, extra: [clip] };
     }
     default:
       return { type, node: createSimpleEffect(type) };
@@ -40,15 +58,13 @@ function createSimpleEffect(type: EffectType): Exclude<ChainEffect, Tone.Filter>
       return new Tone.FeedbackDelay({ delayTime: 0.3, feedback: 0.36, maxDelay: DELAY_TIME_RANGE[1] / 1000, wet: 0.35 });
     case "Auto-pan":
       return new Tone.AutoPanner({ frequency: 1, depth: 0.5 }).start();
-    case "Volume sweep":
-      return new Tone.Tremolo({ frequency: 4, depth: 0.5, spread: 0 }).start();
     default:
       throw new Error(`No simple effect called ${type}`);
   }
 }
 
 /** Sets an effect to a slot's settings. The LFO effects take their rate from the tempo. */
-function applySlot({ node: effect, lfo }: ChainEntry, slot: EffectSlot, bpm: number) {
+function applySlot({ node: effect, lfo, depth }: ChainEntry, slot: EffectSlot, bpm: number) {
   if (effect instanceof Tone.Filter && lfo) {
     const slope = slot.slope ?? 12;
     if (effect.type !== (slot.filterType ?? "lowpass")) effect.type = slot.filterType ?? "lowpass";
@@ -63,13 +79,21 @@ function applySlot({ node: effect, lfo }: ChainEntry, slot: EffectSlot, bpm: num
     lfo.frequency.rampTo(lfoFrequency(slot.rate ?? "1 bar", bpm), 0.1);
     return;
   }
-  if (effect instanceof Tone.AutoPanner || effect instanceof Tone.Tremolo) {
+  if (effect instanceof Tone.Gain && lfo && depth) {
+    lfo.type = slot.wave ?? "sine";
+    effect.gain.rampTo(1 - slot.amount, 0.1);
+    depth.gain.rampTo(slot.amount, 0.1);
+    lfo.frequency.rampTo(lfoFrequency(slot.rate ?? "⅛ note", bpm), 0.1);
+    return;
+  }
+  if (effect instanceof Tone.AutoPanner) {
     effect.depth.rampTo(slot.amount, 0.1);
     effect.type = slot.wave ?? "sine";
     effect.frequency.rampTo(lfoFrequency(slot.rate ?? "½ note", bpm), 0.1);
     return;
   }
   if (effect instanceof Tone.Filter) return; // a filter sweep always has its LFO, handled above
+  if (effect instanceof Tone.Gain) return; // likewise a volume sweep
   // The rest: amount is how wet the effect is, and 0 is fully dry
   effect.wet.rampTo(slot.amount, 0.1);
   if (effect instanceof Tone.FeedbackDelay) {
@@ -89,9 +113,11 @@ function applySlot({ node: effect, lfo }: ChainEntry, slot: EffectSlot, bpm: num
   if (effect instanceof Tone.BitCrusher) effect.bits.value = Math.round(8 - slot.amount * 5); // 8 bits down to 3
 }
 
-function disposeEntry({ node, lfo }: ChainEntry) {
+function disposeEntry({ node, lfo, depth, extra }: ChainEntry) {
   lfo?.stop();
   lfo?.dispose();
+  depth?.dispose();
+  extra?.forEach((n) => n.dispose());
   node.dispose();
 }
 

@@ -44,6 +44,7 @@ import {
   MAX_NAME_LENGTH,
   NEUTRAL_CUTOFF,
   OCTAVE_RANGE,
+  PITCH_RANGE,
   SLOPES,
   WAVEFORMS,
   type ChannelMix,
@@ -293,6 +294,17 @@ export function InstrumentSettings({ inst, structure, onRemove, canMoveUp, canMo
               ends={["Never", "Often"]}
               hint="How likely a slice is to play backwards: more as the garden gets more chaotic, and chosen by the fractal"
               onChange={(reverse) => setSampler({ reverse })}
+            />
+            <Slider
+              label="Pitch"
+              value={sampler.pitch}
+              min={PITCH_RANGE[0]}
+              max={PITCH_RANGE[1]}
+              step={1}
+              format={(v) => (v === 0 ? "Original" : `${v > 0 ? "+" : "−"}${Math.abs(v)} semitone${Math.abs(v) === 1 ? "" : "s"}`)}
+              ends={["Lower", "Higher"]}
+              hint="Pitches the sample up or down in semitones (12 is an octave). It changes the speed too, like a turntable, so slices get shorter or longer; the loop still lines up with the beat"
+              onChange={(pitch) => setSampler({ pitch })}
             />
           </fieldset>
         )}

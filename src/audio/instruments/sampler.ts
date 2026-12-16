@@ -98,7 +98,7 @@ export class SamplerInstrument extends InstrumentBase {
     const buffer = this.buffer;
     const backwards = this.backwards;
     if (!buffer || !backwards) return;
-    const { slices, scramble, reverse } = this.voice;
+    const { slices, scramble, reverse, pitch } = this.voice;
     const length = stepsPerSlice(this.bars, slices);
     if (step % length !== 0) return;
     const slice = chooseSlice({
@@ -114,15 +114,18 @@ export class SamplerInstrument extends InstrumentBase {
     const flipped = shouldReverse({ reverse, chaosAmount, y, cycle, count: this.count });
     this.count++;
     // Stretched so the whole loop fills `bars` bars at the garden's tempo
-    const rate = buffer.duration / (this.bars * 16 * sixteenth);
+    const fit = buffer.duration / (this.bars * 16 * sixteenth);
+    // Pitching changes the speed too, so a slice runs short (up) or is cut off (down) rather than overlapping its neighbours
+    const rate = fit * 2 ** (pitch / 12);
+    const playFor = Math.min(length * sixteenth, buffer.duration / slices / rate);
     const source = new Tone.ToneBufferSource({ url: flipped ? backwards : buffer, playbackRate: rate, fadeIn: FADE_IN, fadeOut: FADE_OUT });
     source.connect(this.channel.input);
     const velocity = 0.75 + 0.25 * x;
     // A backwards slice sits at the mirror-image place in the reversed buffer
     const from = flipped ? slices - 1 - slice : slice;
-    source.start(time, (from * buffer.duration) / slices, length * sixteenth, velocity);
+    source.start(time, (from * buffer.duration) / slices, playFor, velocity);
     // (Tone's onended fires when the stop is scheduled, not when it happens, so it can't be used to clean up)
-    setTimeout(() => source.dispose(), Math.max(0, time - Tone.now() + length * sixteenth + FADE_OUT + 0.25) * 1000);
+    setTimeout(() => source.dispose(), Math.max(0, time - Tone.now() + playFor + FADE_OUT + 0.25) * 1000);
     this.host.flash(this.id, time);
   }
 }

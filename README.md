@@ -105,7 +105,7 @@ The **Sampler** type plays slices of a loop. It comes with six drum breaks (boom
 bap, funk, four on the floor, breakbeat, half time and a two-bar roller), made
 in code when the page loads, so there is nothing to download. Its settings:
 **Sample** (a break, or your own), **Slices** (the loop cut into 4, 8 or 16
-equal parts), **Scramble** and **Reverse**. A slice plays at every slice length of the beat,
+equal parts), **Scramble**, **Reverse** and **Pitch**. A slice plays at every slice length of the beat,
 and the loop is stretched so it always fits the garden's tempo. By default each
 slice is the one the loop itself would play, so you hear the break in order.
 The fractal takes over as the garden gets more chaotic: how often depends on
@@ -117,7 +117,11 @@ pattern, and elsewhere the instrument's own running orbit. **Reverse** (never
 by default) is how likely a slice is to play backwards. It is chosen by the
 fractal too, with no dice: a second running orbit (or, in a stable region, the
 attractor's cycle, so the reversals repeat in a pattern) is compared with a
-chance that is Reverse times the same chaos weighting (30% to 100%). **Load your own
+chance that is Reverse times the same chaos weighting (30% to 100%). **Pitch**
+(original by default) raises or lowers the sample by up to an octave in
+semitones. It changes the speed too, like a turntable, so a raised slice ends
+before its time is up and a lowered one is cut off; the loop still lines up with the
+beat. **Load your own
 sample…** takes any audio file the browser can play (up to 20 MB and 30
 seconds); say how many bars long it is (a guess is made) and it is stretched
 to fit that many bars. The file is kept in this browser's own database
@@ -902,6 +906,12 @@ master volume → limiter → soft clipper → speakers
     report that Tremolo still let noise through: a full-garden offline render
     (master chain and sends included) is exactly silent in its off bars, so
     that was most likely an old copy.
+47. **Sampler pitch** — a **Pitch** slider, -12 to +12 semitones (0 by default,
+    so older gardens and links sound as before and load with it at 0). It
+    changes the playback speed on top of the stretch that fits the loop to the
+    tempo, and each slice is limited to the shorter of its slot and its own
+    length at the new speed, so a raised slice doesn't run into the next one.
+    The setting is unit-tested; the sound has not been listened to.
 
 ## Known limitations
 
